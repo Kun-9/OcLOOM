@@ -15,6 +15,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useWorkflowStore } from '../../store/workflowStore'
+import { OrchestratorNode } from '../nodes/OrchestratorNode'
 import { RoleNode } from '../nodes/RoleNode'
 import { ContextNode } from '../nodes/ContextNode'
 import { StepNode } from '../nodes/StepNode'
@@ -24,6 +25,7 @@ import { NoteNode } from '../nodes/NoteNode'
 import type { WorkflowNode, NodeType } from '../../types'
 
 const nodeTypes: NodeTypes = {
+  orchestrator: OrchestratorNode,
   role: RoleNode,
   context: ContextNode,
   step: StepNode,
@@ -144,7 +146,7 @@ function CanvasInner() {
         <MiniMap
           nodeColor={(n) => {
             const colors: Record<string, string> = {
-              role: '#f59e0b', context: '#06b6d4', step: '#22c55e', decision: '#eab308', output: '#a855f7', note: '#6b7280',
+              orchestrator: '#f43f5e', role: '#f59e0b', context: '#06b6d4', step: '#22c55e', decision: '#eab308', output: '#a855f7', note: '#6b7280',
             }
             return colors[n.type ?? ''] ?? '#6b7280'
           }}

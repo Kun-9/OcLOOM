@@ -23,25 +23,31 @@ interface WorkflowState {
 
 let nodeCounter = 0
 
+const ORCHESTRATOR_NODE: WorkflowNode = {
+  id: 'orchestrator',
+  type: 'orchestrator',
+  title: 'Orchestrator',
+  description: '',
+  properties: { mission: '', goal: '' },
+  position: { x: 300, y: 30 },
+}
+
 export const useWorkflowStore = create<WorkflowState>((set) => ({
-  nodes: [],
+  nodes: [{ ...ORCHESTRATOR_NODE }],
   edges: [],
   selectedNodeId: null,
   workflowName: 'Untitled',
 
   addNode: (type, position) =>
     set((state) => {
-      // Enforce single Role node per workflow
-      if (type === 'role' && state.nodes.some((n) => n.type === 'role')) {
-        return state // Don't add another role node
-      }
+      if (type === 'orchestrator') return state // Can't add manually
       return {
         nodes: [
           ...state.nodes,
           {
             id: `node-${++nodeCounter}`,
             type,
-            title: type === 'role' ? 'Orchestrator' : type.charAt(0).toUpperCase() + type.slice(1),
+            title: type.charAt(0).toUpperCase() + type.slice(1),
             description: '',
             properties: createDefaultProperties(type),
             position,
@@ -51,11 +57,14 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
     }),
 
   removeNode: (id) =>
-    set((state) => ({
-      nodes: state.nodes.filter((n) => n.id !== id),
-      edges: state.edges.filter((e) => e.source !== id && e.target !== id),
-      selectedNodeId: state.selectedNodeId === id ? null : state.selectedNodeId,
-    })),
+    set((state) => {
+      if (state.nodes.find((n) => n.id === id)?.type === 'orchestrator') return state
+      return {
+        nodes: state.nodes.filter((n) => n.id !== id),
+        edges: state.edges.filter((e) => e.source !== id && e.target !== id),
+        selectedNodeId: state.selectedNodeId === id ? null : state.selectedNodeId,
+      }
+    }),
 
   updateNodePosition: (id, position) =>
     set((state) => ({
@@ -90,8 +99,13 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
   setWorkflowName: (name) => set({ workflowName: name }),
 
   clearWorkflow: () =>
-    set({ nodes: [], edges: [], selectedNodeId: null, workflowName: 'Untitled' }),
+    set({ nodes: [{ ...ORCHESTRATOR_NODE }], edges: [], selectedNodeId: null, workflowName: 'Untitled' }),
 
   loadWorkflow: (nodes, edges, name) =>
-    set({ nodes, edges, selectedNodeId: null, workflowName: name }),
+    set({
+      nodes: nodes.some((n) => n.type === 'orchestrator') ? nodes : [{ ...ORCHESTRATOR_NODE }, ...nodes],
+      edges,
+      selectedNodeId: null,
+      workflowName: name,
+    }),
 }))

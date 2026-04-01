@@ -1,5 +1,5 @@
 import { useWorkflowStore } from '../../store/workflowStore'
-import type { RoleProperties, ContextProperties, StepProperties, DecisionProperties, OutputProperties, NoteProperties, NodeProperties } from '../../types'
+import type { OrchestratorProperties, RoleProperties, ContextProperties, StepProperties, DecisionProperties, OutputProperties, NoteProperties, NodeProperties } from '../../types'
 
 function PropertyField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
@@ -33,6 +33,15 @@ export function PropertiesPanel() {
 
   const renderFields = () => {
     switch (node.type) {
+      case 'orchestrator': {
+        const p = node.properties as OrchestratorProperties
+        return (
+          <>
+            <PropertyField label="Mission" value={p.mission} onChange={(v) => updateProp('mission', v)} />
+            <PropertyField label="Goal" value={p.goal} onChange={(v) => updateProp('goal', v)} />
+          </>
+        )
+      }
       case 'role': {
         const p = node.properties as RoleProperties
         return (
@@ -91,6 +100,7 @@ export function PropertiesPanel() {
   }
 
   const typeColors: Record<string, string> = {
+    orchestrator: 'text-rose-400',
     role: 'text-amber-400', context: 'text-cyan-400', step: 'text-green-400',
     decision: 'text-yellow-400', output: 'text-purple-400', note: 'text-gray-400',
   }
@@ -99,7 +109,9 @@ export function PropertiesPanel() {
     <div className="w-72 bg-gray-900 border-l border-gray-800 p-4 flex flex-col gap-4 overflow-y-auto">
       <div className="flex items-center justify-between">
         <span className={`text-xs font-mono font-bold uppercase ${typeColors[node.type]}`}>{node.type}</span>
-        <button onClick={() => removeNode(node.id)} className="text-red-500 hover:text-red-400 text-xs">Delete</button>
+        {node.type !== 'orchestrator' && (
+          <button onClick={() => removeNode(node.id)} className="text-red-500 hover:text-red-400 text-xs">Delete</button>
+        )}
       </div>
       <div className="flex flex-col gap-1">
         <label className="text-xs text-gray-500 uppercase tracking-wider">Title</label>

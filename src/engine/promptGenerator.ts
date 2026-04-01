@@ -1,4 +1,4 @@
-import type { WorkflowNode, WorkflowEdge, RoleProperties, ContextProperties, StepProperties, DecisionProperties, OutputProperties } from '../types'
+import type { WorkflowNode, WorkflowEdge, OrchestratorProperties, RoleProperties, ContextProperties, StepProperties, DecisionProperties, OutputProperties } from '../types'
 import { topologicalSort } from './topologicalSort'
 
 export function generatePrompt(nodes: WorkflowNode[], edges: WorkflowEdge[]): string {
@@ -20,25 +20,56 @@ export function generatePrompt(nodes: WorkflowNode[], edges: WorkflowEdge[]): st
 
   const sections: string[] = []
 
-  // Role section (single orchestrator)
-  const roleNodes = sortedNodes.filter((n) => n.type === 'role')
-  if (roleNodes.length > 0) {
-    sections.push(buildRoleSection(roleNodes[0]))
+  // Orchestrator → Mission section
+  const orchestratorNode = sortedNodes.find((n) => n.type === 'orchestrator')
+  if (orchestratorNode) {
+    const props = orchestratorNode.properties as OrchestratorProperties
+    if (props.mission || props.goal) {
+      const lines = ['## Mission', '']
+      if (props.mission) lines.push(props.mission)
+      if (props.goal) lines.push(`**Goal:** ${props.goal}`)
+      sections.push(lines.join('\n').trimEnd())
+    }
   }
 
-  // Context section
+  // Context section (global)
   const contextNodes = sortedNodes.filter((n) => n.type === 'context')
   if (contextNodes.length > 0) {
     sections.push(buildContextSection(contextNodes))
   }
 
-  // Instructions from steps
-  const stepNodes = sortedNodes.filter((n) => n.type === 'step')
-  if (stepNodes.length > 0) {
-    sections.push(buildStepSection(stepNodes))
+  // Build role-scoped phases
+  const rolePhases = buildRolePhases(sortedNodes)
+
+  if (rolePhases.length > 0) {
+    const lines = ['## Team Instructions', '']
+    rolePhases.forEach((phase, i) => {
+      const roleProps = phase.role.properties as RoleProperties
+      lines.push(`### Phase ${i + 1}: ${phase.role.title}`)
+      if (roleProps.persona) lines.push(`**Persona:** ${roleProps.persona}`)
+      if (roleProps.expertise) lines.push(`**Expertise:** ${roleProps.expertise}`)
+      if (roleProps.constraints) lines.push(`**Constraints:** ${roleProps.constraints}`)
+      lines.push('')
+      phase.steps.forEach((step, j) => {
+        const stepProps = step.properties as StepProperties
+        const perspective = stepProps.perspective ? ` [${stepProps.perspective}]` : ''
+        lines.push(`${j + 1}. **${step.title}**${perspective}`)
+        if (stepProps.action) lines.push(`   ${stepProps.action}`)
+        if (stepProps.details) lines.push(`   ${stepProps.details}`)
+        lines.push('')
+      })
+    })
+    sections.push(lines.join('\n').trimEnd())
   }
 
-  // Conditional logic
+  // Unscoped steps (not belonging to any role)
+  const scopedStepIds = new Set(rolePhases.flatMap((p) => p.steps.map((s) => s.id)))
+  const unscopedSteps = sortedNodes.filter((n) => n.type === 'step' && !scopedStepIds.has(n.id))
+  if (unscopedSteps.length > 0) {
+    sections.push(buildStepSection(unscopedSteps))
+  }
+
+  // Decision nodes
   const decisionNodes = sortedNodes.filter((n) => n.type === 'decision')
   if (decisionNodes.length > 0) {
     sections.push(buildDecisionSection(decisionNodes))
@@ -53,13 +84,25 @@ export function generatePrompt(nodes: WorkflowNode[], edges: WorkflowEdge[]): st
   return sections.join('\n\n')
 }
 
-function buildRoleSection(node: WorkflowNode): string {
-  const props = node.properties as RoleProperties
-  const lines = ['## Role', '']
-  if (props.persona) lines.push(`**Persona:** ${props.persona}`)
-  if (props.expertise) lines.push(`**Expertise:** ${props.expertise}`)
-  if (props.constraints) lines.push(`**Constraints:** ${props.constraints}`)
-  return lines.join('\n').trimEnd()
+interface RolePhase {
+  role: WorkflowNode
+  steps: WorkflowNode[]
+}
+
+function buildRolePhases(sortedNodes: WorkflowNode[]): RolePhase[] {
+  const phases: RolePhase[] = []
+  let currentPhase: RolePhase | null = null
+
+  for (const node of sortedNodes) {
+    if (node.type === 'role') {
+      currentPhase = { role: node, steps: [] }
+      phases.push(currentPhase)
+    } else if (node.type === 'step' && currentPhase) {
+      currentPhase.steps.push(node)
+    }
+  }
+
+  return phases
 }
 
 function buildContextSection(nodes: WorkflowNode[]): string {

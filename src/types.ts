@@ -1,4 +1,9 @@
-export type NodeType = 'role' | 'context' | 'step' | 'decision' | 'output' | 'note'
+export type NodeType = 'orchestrator' | 'role' | 'context' | 'step' | 'decision' | 'output' | 'note'
+
+export interface OrchestratorProperties {
+  mission: string
+  goal: string
+}
 
 export interface RoleProperties {
   persona: string
@@ -35,6 +40,7 @@ export interface NoteProperties {
 }
 
 export type NodeProperties =
+  | OrchestratorProperties
   | RoleProperties
   | ContextProperties
   | StepProperties
@@ -79,6 +85,8 @@ export interface Skill {
 
 export function createDefaultProperties(type: NodeType): NodeProperties {
   switch (type) {
+    case 'orchestrator':
+      return { mission: '', goal: '' }
     case 'role':
       return { persona: '', expertise: '', constraints: '' }
     case 'context':
