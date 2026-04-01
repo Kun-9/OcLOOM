@@ -24,197 +24,441 @@ export function generatePrompts(nodes: WorkflowNode[], edges: WorkflowEdge[]): G
 
   const nodeMap = new Map(activeNodes.map((n) => [n.id, n]))
   const adjacency = buildAdjacency(activeEdges)
+  const reverseAdj = buildReverseAdjacency(activeEdges)
 
   const results: GeneratedPrompt[] = []
 
-  // Find orchestrator
   const orchestratorNode = activeNodes.find((n) => n.type === 'orchestrator')
-
-  // Find all role nodes
   const roleNodes = sorted.map((id) => nodeMap.get(id)!).filter((n) => n.type === 'role')
-
-  // Build scopes: for each Role, find reachable Context/Step/Decision/Output nodes
-  // without passing through another Role
   const roleIds = new Set(roleNodes.map((r) => r.id))
+
+  // Detect inter-role dependencies
+  const roleFlow = detectRoleFlow(roleNodes, adjacency, reverseAdj, nodeMap, roleIds)
 
   // Generate orchestrator prompt
   if (orchestratorNode) {
-    const orchProps = orchestratorNode.properties as OrchestratorProperties
-    const lines: string[] = ['## Mission', '']
-    if (orchProps.mission) lines.push(orchProps.mission)
-    if (orchProps.goal) lines.push(`**Goal:** ${orchProps.goal}`)
-
-    if (roleNodes.length > 0) {
-      lines.push('')
-      lines.push('## Team')
-      lines.push('')
-      roleNodes.forEach((role, i) => {
-        const rp = role.properties as RoleProperties
-        lines.push(`${i + 1}. **${role.title}** — ${rp.persona || rp.expertise || 'Team member'}`)
-      })
-      lines.push('')
-      lines.push('## Workflow')
-      lines.push('')
-      lines.push('Execute each team member\'s tasks in the order defined above.')
-      lines.push('Pass the output of each phase as context to the next.')
-    }
-
-    results.push({
-      id: orchestratorNode.id,
-      label: orchestratorNode.title || 'Orchestrator',
-      type: 'orchestrator',
-      content: lines.join('\n').trimEnd(),
-    })
+    results.push(buildOrchestratorPrompt(orchestratorNode, roleNodes, roleFlow))
   }
 
   // Generate per-role prompts
   for (const role of roleNodes) {
     const scopedNodes = getReachableNodes(role.id, adjacency, nodeMap, roleIds)
-    const roleProps = role.properties as RoleProperties
-
-    const lines: string[] = []
-
-    // Role section
-    lines.push('## Role')
-    lines.push('')
-    if (roleProps.persona) lines.push(`**Persona:** ${roleProps.persona}`)
-    if (roleProps.expertise) lines.push(`**Expertise:** ${roleProps.expertise}`)
-    if (roleProps.constraints) lines.push(`**Constraints:** ${roleProps.constraints}`)
-
-    // Context section
-    const contexts = scopedNodes.filter((n) => n.type === 'context')
-    if (contexts.length > 0) {
-      lines.push('')
-      lines.push('## Context')
-      lines.push('')
-      for (const ctx of contexts) {
-        const cp = ctx.properties as ContextProperties
-        if (ctx.title && ctx.title !== 'Context') lines.push(`### ${ctx.title}`)
-        if (cp.data) lines.push(cp.data)
-        if (cp.source) lines.push(`*Source: ${cp.source}*`)
-        if (cp.description) lines.push(cp.description)
-        lines.push('')
-      }
-    }
-
-    // Instructions section
-    const steps = scopedNodes.filter((n) => n.type === 'step')
-    if (steps.length > 0) {
-      lines.push('')
-      lines.push('## Instructions')
-      lines.push('')
-      steps.forEach((step, i) => {
-        const sp = step.properties as StepProperties
-        const perspective = sp.perspective ? ` [${sp.perspective}]` : ''
-        lines.push(`${i + 1}. **${step.title}**${perspective}`)
-        if (sp.action) lines.push(`   ${sp.action}`)
-        if (sp.details) lines.push(`   ${sp.details}`)
-        lines.push('')
-      })
-    }
-
-    // Decision section
-    const decisions = scopedNodes.filter((n) => n.type === 'decision')
-    if (decisions.length > 0) {
-      lines.push('')
-      lines.push('## Conditional Logic')
-      lines.push('')
-      for (const dec of decisions) {
-        const dp = dec.properties as DecisionProperties
-        lines.push(`### ${dec.title}`)
-        lines.push(`- **If** ${dp.condition}: ${dp.trueBranch}`)
-        lines.push(`- **Else:** ${dp.falseBranch}`)
-        lines.push('')
-      }
-    }
-
-    // Output section
-    const outputs = scopedNodes.filter((n) => n.type === 'output')
-    if (outputs.length > 0) {
-      lines.push('')
-      lines.push('## Output Requirements')
-      lines.push('')
-      for (const out of outputs) {
-        const op = out.properties as OutputProperties
-        if (op.format) lines.push(`- **Format:** ${op.format}`)
-        if (op.tone) lines.push(`- **Tone:** ${op.tone}`)
-        if (op.length) lines.push(`- **Length:** ${op.length}`)
-        lines.push('')
-      }
-    }
-
-    results.push({
-      id: role.id,
-      label: role.title || 'Role',
-      type: 'role',
-      content: lines.join('\n').trimEnd(),
-    })
+    results.push(buildRolePrompt(role, scopedNodes, roleFlow, adjacency, reverseAdj, nodeMap, roleIds))
   }
 
-  // If no roles exist, generate a single prompt from all nodes (fallback)
+  // Fallback: no roles
   if (roleNodes.length === 0) {
-    const sortedNodes = sorted.map((id) => nodeMap.get(id)!).filter(Boolean)
-    const fallbackLines: string[] = []
-
-    const contexts = sortedNodes.filter((n) => n.type === 'context')
-    if (contexts.length > 0) {
-      fallbackLines.push('## Context')
-      fallbackLines.push('')
-      for (const ctx of contexts) {
-        const cp = ctx.properties as ContextProperties
-        if (ctx.title && ctx.title !== 'Context') fallbackLines.push(`### ${ctx.title}`)
-        if (cp.data) fallbackLines.push(cp.data)
-        if (cp.source) fallbackLines.push(`*Source: ${cp.source}*`)
-        if (cp.description) fallbackLines.push(cp.description)
-        fallbackLines.push('')
-      }
-    }
-
-    const steps = sortedNodes.filter((n) => n.type === 'step')
-    if (steps.length > 0) {
-      fallbackLines.push('## Instructions')
-      fallbackLines.push('')
-      steps.forEach((step, i) => {
-        const sp = step.properties as StepProperties
-        const perspective = sp.perspective ? ` [${sp.perspective}]` : ''
-        fallbackLines.push(`${i + 1}. **${step.title}**${perspective}`)
-        if (sp.action) fallbackLines.push(`   ${sp.action}`)
-        if (sp.details) fallbackLines.push(`   ${sp.details}`)
-        fallbackLines.push('')
-      })
-    }
-
-    const outputs = sortedNodes.filter((n) => n.type === 'output')
-    if (outputs.length > 0) {
-      fallbackLines.push('## Output Requirements')
-      fallbackLines.push('')
-      for (const out of outputs) {
-        const op = out.properties as OutputProperties
-        if (op.format) fallbackLines.push(`- **Format:** ${op.format}`)
-        if (op.tone) fallbackLines.push(`- **Tone:** ${op.tone}`)
-        if (op.length) fallbackLines.push(`- **Length:** ${op.length}`)
-        fallbackLines.push('')
-      }
-    }
-
-    if (fallbackLines.length > 0) {
-      results.push({
-        id: 'general',
-        label: 'General',
-        type: 'role',
-        content: fallbackLines.join('\n').trimEnd(),
-      })
-    }
+    const fallback = buildFallbackPrompt(sorted, nodeMap, adjacency, reverseAdj)
+    if (fallback) results.push(fallback)
   }
 
   return results
 }
 
-// Keep backward-compatible single prompt function
+// Backward-compatible single prompt
 export function generatePrompt(nodes: WorkflowNode[], edges: WorkflowEdge[]): string {
   const prompts = generatePrompts(nodes, edges)
   return prompts.map((p) => `# ${p.label}\n\n${p.content}`).join('\n\n---\n\n')
 }
+
+// --- Inter-role flow detection ---
+
+interface RoleFlowInfo {
+  roleId: string
+  roleTitle: string
+  upstreamRoles: { id: string; title: string }[]
+  downstreamRoles: { id: string; title: string }[]
+}
+
+function detectRoleFlow(
+  roleNodes: WorkflowNode[],
+  adjacency: Map<string, string[]>,
+  reverseAdj: Map<string, string[]>,
+  nodeMap: Map<string, WorkflowNode>,
+  roleIds: Set<string>
+): Map<string, RoleFlowInfo> {
+  const flowMap = new Map<string, RoleFlowInfo>()
+
+  for (const role of roleNodes) {
+    flowMap.set(role.id, {
+      roleId: role.id,
+      roleTitle: role.title,
+      upstreamRoles: [],
+      downstreamRoles: [],
+    })
+  }
+
+  // For each role, check if any reachable node connects to another role
+  for (const role of roleNodes) {
+    const reachable = getReachableNodes(role.id, adjacency, nodeMap, roleIds)
+    for (const node of reachable) {
+      const neighbors = adjacency.get(node.id) ?? []
+      for (const neighborId of neighbors) {
+        if (roleIds.has(neighborId) && neighborId !== role.id) {
+          const targetRole = nodeMap.get(neighborId)!
+          const flow = flowMap.get(role.id)!
+          if (!flow.downstreamRoles.some((r) => r.id === neighborId)) {
+            flow.downstreamRoles.push({ id: neighborId, title: targetRole.title })
+          }
+          const targetFlow = flowMap.get(neighborId)!
+          if (!targetFlow.upstreamRoles.some((r) => r.id === role.id)) {
+            targetFlow.upstreamRoles.push({ id: role.id, title: role.title })
+          }
+        }
+      }
+    }
+
+    // Also check direct orchestrator → role → role chains
+    const directDownstream = adjacency.get(role.id) ?? []
+    for (const downId of directDownstream) {
+      if (roleIds.has(downId) && downId !== role.id) {
+        const targetRole = nodeMap.get(downId)!
+        const flow = flowMap.get(role.id)!
+        if (!flow.downstreamRoles.some((r) => r.id === downId)) {
+          flow.downstreamRoles.push({ id: downId, title: targetRole.title })
+        }
+        const targetFlow = flowMap.get(downId)!
+        if (!targetFlow.upstreamRoles.some((r) => r.id === role.id)) {
+          targetFlow.upstreamRoles.push({ id: role.id, title: role.title })
+        }
+      }
+    }
+  }
+
+  return flowMap
+}
+
+// --- Orchestrator prompt ---
+
+function buildOrchestratorPrompt(
+  orchestratorNode: WorkflowNode,
+  roleNodes: WorkflowNode[],
+  roleFlow: Map<string, RoleFlowInfo>
+): GeneratedPrompt {
+  const orchProps = orchestratorNode.properties as OrchestratorProperties
+  const lines: string[] = ['## Mission', '']
+  if (orchProps.mission) lines.push(orchProps.mission)
+  if (orchProps.goal) lines.push(`**Goal:** ${orchProps.goal}`)
+
+  if (roleNodes.length > 0) {
+    lines.push('')
+    lines.push('## Team')
+    lines.push('')
+    roleNodes.forEach((role, i) => {
+      const rp = role.properties as RoleProperties
+      const desc = rp.persona || rp.expertise || 'Team member'
+      lines.push(`${i + 1}. **${role.title}** — ${desc}`)
+    })
+
+    // Execution flow diagram
+    lines.push('')
+    lines.push('## Execution Flow')
+    lines.push('')
+    lines.push('```')
+    lines.push(buildFlowDiagram(roleNodes, roleFlow))
+    lines.push('```')
+
+    // Handoff protocol
+    const handoffs = buildHandoffProtocol(roleNodes, roleFlow)
+    if (handoffs.length > 0) {
+      lines.push('')
+      lines.push('## Handoff Protocol')
+      lines.push('')
+      for (const h of handoffs) {
+        lines.push(h)
+      }
+    }
+
+    lines.push('')
+    lines.push('## Execution Rules')
+    lines.push('')
+    lines.push('- Execute each agent\'s tasks in the flow order defined above.')
+    lines.push('- Each agent receives the previous agent\'s output as additional context.')
+    lines.push('- Parallel branches may execute concurrently; merge points wait for all inputs.')
+  }
+
+  return {
+    id: orchestratorNode.id,
+    label: orchestratorNode.title || 'Orchestrator',
+    type: 'orchestrator',
+    content: lines.join('\n').trimEnd(),
+  }
+}
+
+function buildFlowDiagram(roleNodes: WorkflowNode[], roleFlow: Map<string, RoleFlowInfo>): string {
+  const roots = roleNodes.filter((r) => {
+    const flow = roleFlow.get(r.id)!
+    return flow.upstreamRoles.length === 0
+  })
+
+  if (roots.length === 0) {
+    return roleNodes.map((r) => r.title).join(' → ')
+  }
+
+  // Detect if it's a simple linear chain
+  const isLinear = roleNodes.every((r) => {
+    const flow = roleFlow.get(r.id)!
+    return flow.downstreamRoles.length <= 1 && flow.upstreamRoles.length <= 1
+  })
+
+  if (isLinear) {
+    // Build linear chain starting from root
+    const chain: string[] = []
+    let current: string | null = roots[0]?.id ?? null
+    const visited = new Set<string>()
+    while (current && !visited.has(current)) {
+      visited.add(current)
+      const node = roleNodes.find((r) => r.id === current)
+      if (node) chain.push(node.title)
+      const flow = roleFlow.get(current)
+      current = flow?.downstreamRoles[0]?.id ?? null
+    }
+    return chain.join(' → ')
+  }
+
+  // Parallel/complex: build ASCII diagram
+  const lines: string[] = []
+  const sinks = roleNodes.filter((r) => {
+    const flow = roleFlow.get(r.id)!
+    return flow.downstreamRoles.length === 0
+  })
+
+  // Show branches from roots
+  if (roots.length === 1 && sinks.length === 1) {
+    const middleNodes = roleNodes.filter((r) => r.id !== roots[0].id && r.id !== sinks[0].id)
+    if (middleNodes.length > 0) {
+      const maxLen = Math.max(...middleNodes.map((m) => m.title.length))
+      lines.push(`         ┌→ ${middleNodes.map((m) => m.title).join(' ─┐')}`)
+      lines.push(`${roots[0].title} ────┤${' '.repeat(maxLen + 4)}├→ ${sinks[0].title}`)
+      lines.push(`         └→ ${' '.repeat(maxLen)} ─┘`)
+      return lines.join('\n')
+    }
+  }
+
+  // Fallback: list flows
+  for (const role of roleNodes) {
+    const flow = roleFlow.get(role.id)!
+    if (flow.downstreamRoles.length > 0) {
+      lines.push(`${role.title} → ${flow.downstreamRoles.map((d) => d.title).join(', ')}`)
+    }
+  }
+  return lines.join('\n') || roleNodes.map((r) => r.title).join(' | ')
+}
+
+function buildHandoffProtocol(roleNodes: WorkflowNode[], roleFlow: Map<string, RoleFlowInfo>): string[] {
+  const handoffs: string[] = []
+  for (const role of roleNodes) {
+    const flow = roleFlow.get(role.id)!
+    for (const downstream of flow.downstreamRoles) {
+      handoffs.push(`- **${role.title} → ${downstream.title}:** Pass ${role.title}'s analysis results as input context`)
+    }
+  }
+  return handoffs
+}
+
+// --- Per-role prompt ---
+
+function buildRolePrompt(
+  role: WorkflowNode,
+  scopedNodes: WorkflowNode[],
+  roleFlow: Map<string, RoleFlowInfo>,
+  adjacency: Map<string, string[]>,
+  reverseAdj: Map<string, string[]>,
+  nodeMap: Map<string, WorkflowNode>,
+  roleIds: Set<string>
+): GeneratedPrompt {
+  const roleProps = role.properties as RoleProperties
+  const flow = roleFlow.get(role.id)!
+  const lines: string[] = []
+
+  // Role section
+  lines.push('## Role')
+  lines.push('')
+  if (roleProps.persona) lines.push(`**Persona:** ${roleProps.persona}`)
+  if (roleProps.expertise) lines.push(`**Expertise:** ${roleProps.expertise}`)
+  if (roleProps.constraints) lines.push(`**Constraints:** ${roleProps.constraints}`)
+
+  // Input dependencies from upstream roles
+  if (flow.upstreamRoles.length > 0) {
+    lines.push('')
+    lines.push('## Input Dependencies')
+    lines.push('')
+    for (const upstream of flow.upstreamRoles) {
+      lines.push(`- **From ${upstream.title}:** Review and incorporate ${upstream.title}'s output into your analysis.`)
+    }
+  }
+
+  // Context section
+  const contexts = scopedNodes.filter((n) => n.type === 'context')
+  if (contexts.length > 0) {
+    lines.push('')
+    lines.push('## Context')
+    lines.push('')
+    for (const ctx of contexts) {
+      const cp = ctx.properties as ContextProperties
+      if (ctx.title && ctx.title !== 'Context') lines.push(`### ${ctx.title}`)
+      if (cp.data) lines.push(cp.data)
+      if (cp.source) lines.push(`*Source: ${cp.source}*`)
+      if (cp.description) lines.push(cp.description)
+      lines.push('')
+    }
+  }
+
+  // Instructions with dependency chain
+  const steps = scopedNodes.filter((n) => n.type === 'step')
+  if (steps.length > 0) {
+    lines.push('')
+    lines.push('## Instructions')
+    lines.push('')
+
+    // Flow summary for steps
+    if (steps.length > 1) {
+      lines.push(`> **Flow:** ${steps.map((s) => s.title).join(' → ')}`)
+      lines.push('')
+    }
+
+    steps.forEach((step, i) => {
+      const sp = step.properties as StepProperties
+      const perspective = sp.perspective ? ` [${sp.perspective}]` : ''
+
+      // Find predecessors within this role's scope
+      const preds = (reverseAdj.get(step.id) ?? [])
+        .map((pid) => nodeMap.get(pid))
+        .filter((n): n is WorkflowNode => !!n && n.type === 'step' && scopedNodes.some((s) => s.id === n.id))
+
+      const depLabel = preds.length > 0
+        ? ` ← uses output from: ${preds.map((p) => p.title).join(', ')}`
+        : ''
+
+      lines.push(`${i + 1}. **${step.title}**${perspective}${depLabel}`)
+      if (sp.action) lines.push(`   ${sp.action}`)
+      if (sp.details) lines.push(`   ${sp.details}`)
+      lines.push('')
+    })
+  }
+
+  // Decision section with flow context
+  const decisions = scopedNodes.filter((n) => n.type === 'decision')
+  if (decisions.length > 0) {
+    lines.push('')
+    lines.push('## Conditional Logic')
+    lines.push('')
+    for (const dec of decisions) {
+      const dp = dec.properties as DecisionProperties
+      lines.push(`### ${dec.title}`)
+      lines.push(`- **If** ${dp.condition}: ${dp.trueBranch}`)
+      lines.push(`- **Else:** ${dp.falseBranch}`)
+      lines.push('')
+    }
+  }
+
+  // Output section with delivery info
+  const outputs = scopedNodes.filter((n) => n.type === 'output')
+  if (outputs.length > 0) {
+    lines.push('')
+    lines.push('## Output Requirements')
+    lines.push('')
+    for (const out of outputs) {
+      const op = out.properties as OutputProperties
+      if (op.format) lines.push(`- **Format:** ${op.format}`)
+      if (op.tone) lines.push(`- **Tone:** ${op.tone}`)
+      if (op.length) lines.push(`- **Length:** ${op.length}`)
+      lines.push('')
+    }
+  }
+
+  // Delivery target
+  if (flow.downstreamRoles.length > 0) {
+    lines.push('')
+    lines.push(`> **Deliver to:** ${flow.downstreamRoles.map((d) => d.title).join(', ')} (next in pipeline)`)
+  }
+
+  return {
+    id: role.id,
+    label: role.title || 'Role',
+    type: 'role',
+    content: lines.join('\n').trimEnd(),
+  }
+}
+
+// --- Fallback (no roles) ---
+
+function buildFallbackPrompt(
+  sorted: string[],
+  nodeMap: Map<string, WorkflowNode>,
+  adjacency: Map<string, string[]>,
+  reverseAdj: Map<string, string[]>
+): GeneratedPrompt | null {
+  const sortedNodes = sorted.map((id) => nodeMap.get(id)!).filter((n) => n && n.type !== 'orchestrator')
+  if (sortedNodes.length === 0) return null
+
+  const lines: string[] = []
+
+  const contexts = sortedNodes.filter((n) => n.type === 'context')
+  if (contexts.length > 0) {
+    lines.push('## Context')
+    lines.push('')
+    for (const ctx of contexts) {
+      const cp = ctx.properties as ContextProperties
+      if (ctx.title && ctx.title !== 'Context') lines.push(`### ${ctx.title}`)
+      if (cp.data) lines.push(cp.data)
+      if (cp.source) lines.push(`*Source: ${cp.source}*`)
+      if (cp.description) lines.push(cp.description)
+      lines.push('')
+    }
+  }
+
+  const steps = sortedNodes.filter((n) => n.type === 'step')
+  if (steps.length > 0) {
+    lines.push('## Instructions')
+    lines.push('')
+
+    if (steps.length > 1) {
+      lines.push(`> **Flow:** ${steps.map((s) => s.title).join(' → ')}`)
+      lines.push('')
+    }
+
+    steps.forEach((step, i) => {
+      const sp = step.properties as StepProperties
+      const perspective = sp.perspective ? ` [${sp.perspective}]` : ''
+      const preds = (reverseAdj.get(step.id) ?? [])
+        .map((pid) => nodeMap.get(pid))
+        .filter((n): n is WorkflowNode => !!n && n.type === 'step')
+
+      const depLabel = preds.length > 0
+        ? ` ← uses output from: ${preds.map((p) => p.title).join(', ')}`
+        : ''
+
+      lines.push(`${i + 1}. **${step.title}**${perspective}${depLabel}`)
+      if (sp.action) lines.push(`   ${sp.action}`)
+      if (sp.details) lines.push(`   ${sp.details}`)
+      lines.push('')
+    })
+  }
+
+  const outputs = sortedNodes.filter((n) => n.type === 'output')
+  if (outputs.length > 0) {
+    lines.push('## Output Requirements')
+    lines.push('')
+    for (const out of outputs) {
+      const op = out.properties as OutputProperties
+      if (op.format) lines.push(`- **Format:** ${op.format}`)
+      if (op.tone) lines.push(`- **Tone:** ${op.tone}`)
+      if (op.length) lines.push(`- **Length:** ${op.length}`)
+      lines.push('')
+    }
+  }
+
+  if (lines.length === 0) return null
+  return {
+    id: 'general',
+    label: 'General',
+    type: 'role',
+    content: lines.join('\n').trimEnd(),
+  }
+}
+
+// --- Graph utilities ---
 
 function buildAdjacency(edges: { source: string; target: string }[]): Map<string, string[]> {
   const adj = new Map<string, string[]>()
@@ -225,6 +469,15 @@ function buildAdjacency(edges: { source: string; target: string }[]): Map<string
   return adj
 }
 
+function buildReverseAdjacency(edges: { source: string; target: string }[]): Map<string, string[]> {
+  const rev = new Map<string, string[]>()
+  for (const edge of edges) {
+    if (!rev.has(edge.target)) rev.set(edge.target, [])
+    rev.get(edge.target)!.push(edge.source)
+  }
+  return rev
+}
+
 function getReachableNodes(
   startId: string,
   adjacency: Map<string, string[]>,
@@ -233,9 +486,8 @@ function getReachableNodes(
 ): WorkflowNode[] {
   const visited = new Set<string>()
   const result: WorkflowNode[] = []
-  const queue = adjacency.get(startId) ?? []
+  const toVisit = [...(adjacency.get(startId) ?? [])]
 
-  const toVisit = [...queue]
   while (toVisit.length > 0) {
     const id = toVisit.shift()!
     if (visited.has(id)) continue
@@ -243,18 +495,11 @@ function getReachableNodes(
 
     const node = nodeMap.get(id)
     if (!node) continue
-
-    // Stop at other Role nodes (don't include them or their children)
     if (roleIds.has(id)) continue
-
-    // Skip orchestrator
     if (node.type === 'orchestrator') continue
 
     result.push(node)
-
-    // Continue traversal
-    const neighbors = adjacency.get(id) ?? []
-    toVisit.push(...neighbors)
+    toVisit.push(...(adjacency.get(id) ?? []))
   }
 
   return result
