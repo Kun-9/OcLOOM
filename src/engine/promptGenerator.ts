@@ -1,6 +1,13 @@
 import type { WorkflowNode, WorkflowEdge, OrchestratorProperties, RoleProperties, ContextProperties, StepProperties, DecisionProperties, OutputProperties } from '../types'
 import { topologicalSort } from './topologicalSort'
 
+/** Get display name for a role: prefer persona over default "Role" title */
+function roleName(node: WorkflowNode): string {
+  const props = node.properties as RoleProperties
+  if (node.title && node.title !== 'Role') return node.title
+  return props.persona || props.expertise || node.title
+}
+
 export interface GeneratedPrompt {
   id: string
   label: string
@@ -82,7 +89,7 @@ function detectRoleFlow(
   for (const role of roleNodes) {
     flowMap.set(role.id, {
       roleId: role.id,
-      roleTitle: role.title,
+      roleTitle: roleName(role),
       upstreamRoles: [],
       downstreamRoles: [],
     })
@@ -98,11 +105,11 @@ function detectRoleFlow(
           const targetRole = nodeMap.get(neighborId)!
           const flow = flowMap.get(role.id)!
           if (!flow.downstreamRoles.some((r) => r.id === neighborId)) {
-            flow.downstreamRoles.push({ id: neighborId, title: targetRole.title })
+            flow.downstreamRoles.push({ id: neighborId, title: roleName(targetRole) })
           }
           const targetFlow = flowMap.get(neighborId)!
           if (!targetFlow.upstreamRoles.some((r) => r.id === role.id)) {
-            targetFlow.upstreamRoles.push({ id: role.id, title: role.title })
+            targetFlow.upstreamRoles.push({ id: role.id, title: roleName(role) })
           }
         }
       }
@@ -115,11 +122,11 @@ function detectRoleFlow(
         const targetRole = nodeMap.get(downId)!
         const flow = flowMap.get(role.id)!
         if (!flow.downstreamRoles.some((r) => r.id === downId)) {
-          flow.downstreamRoles.push({ id: downId, title: targetRole.title })
+          flow.downstreamRoles.push({ id: downId, title: roleName(targetRole) })
         }
         const targetFlow = flowMap.get(downId)!
         if (!targetFlow.upstreamRoles.some((r) => r.id === role.id)) {
-          targetFlow.upstreamRoles.push({ id: role.id, title: role.title })
+          targetFlow.upstreamRoles.push({ id: role.id, title: roleName(role) })
         }
       }
     }
@@ -152,7 +159,7 @@ function buildOrchestratorPrompt(
     roleNodes.forEach((role, i) => {
       const rp = role.properties as RoleProperties
       const desc = rp.persona || rp.expertise || 'Team member'
-      L.push(`  <agent id="${i + 1}" name="${role.title}">${desc}</agent>`)
+      L.push(`  <agent id="${i + 1}" name="${roleName(role)}">${desc}</agent>`)
     })
     L.push('</team>')
 
@@ -200,7 +207,7 @@ function buildFlowXml(roleNodes: WorkflowNode[], roleFlow: Map<string, RoleFlowI
       : ''
     const typeAttr = flow.upstreamRoles.length === 0 ? ' entry="true"' : ''
     const sinkAttr = flow.downstreamRoles.length === 0 ? ' terminal="true"' : ''
-    L.push(`  <node name="${role.title}"${typeAttr}${sinkAttr}${fromAttr}${toAttr} />`)
+    L.push(`  <node name="${roleName(role)}"${typeAttr}${sinkAttr}${fromAttr}${toAttr} />`)
   }
 
   // Explicit edges
@@ -208,7 +215,7 @@ function buildFlowXml(roleNodes: WorkflowNode[], roleFlow: Map<string, RoleFlowI
   for (const role of roleNodes) {
     const flow = roleFlow.get(role.id)!
     for (const ds of flow.downstreamRoles) {
-      edges.push(`  <edge from="${role.title}" to="${ds.title}" />`)
+      edges.push(`  <edge from="${roleName(role)}" to="${ds.title}" />`)
     }
   }
   if (edges.length > 0) {
@@ -247,8 +254,8 @@ function buildHandoffProtocol(
     for (const downstream of flow.downstreamRoles) {
       const deliverable = outputs.length > 0
         ? outputs.join(', ')
-        : `${role.title}'s analysis results`
-      handoffs.push(`  <handoff from="${role.title}" to="${downstream.title}">${deliverable}</handoff>`)
+        : `${roleName(role)}'s analysis results`
+      handoffs.push(`  <handoff from="${roleName(role)}" to="${downstream.title}">${deliverable}</handoff>`)
     }
   }
   return handoffs
@@ -381,7 +388,7 @@ function buildRolePrompt(
 
   return {
     id: role.id,
-    label: role.title || 'Role',
+    label: roleName(role),
     type: 'role',
     content: L.join('\n').trimEnd(),
   }

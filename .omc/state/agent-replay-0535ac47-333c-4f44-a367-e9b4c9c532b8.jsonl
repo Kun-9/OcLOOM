@@ -20,3 +20,4 @@
 {"t":0,"agent":"a611177","agent_type":"general-purpose","event":"agent_stop","success":true,"duration_ms":102888}
 {"t":0,"agent":"aefafa3","agent_type":"general-purpose","event":"agent_start","parent_mode":"none"}
 {"t":0,"agent":"aefafa3","agent_type":"general-purpose","event":"agent_stop","success":true,"duration_ms":143151}
+{"t":0,"agent":"aa325fb","agent_type":"unknown","event":"agent_stop","success":true}
