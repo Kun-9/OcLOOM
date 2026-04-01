@@ -155,7 +155,7 @@ function buildOrchestratorPrompt(
 
     L.push('')
     L.push('<execution_flow>')
-    L.push(buildFlowDiagram(roleNodes, roleFlow))
+    L.push(buildFlowXml(roleNodes, roleFlow))
     L.push('</execution_flow>')
 
     const handoffs = buildHandoffProtocol(roleNodes, roleFlow)
@@ -183,64 +183,43 @@ function buildOrchestratorPrompt(
   }
 }
 
-function buildFlowDiagram(roleNodes: WorkflowNode[], roleFlow: Map<string, RoleFlowInfo>): string {
-  const roots = roleNodes.filter((r) => {
-    const flow = roleFlow.get(r.id)!
-    return flow.upstreamRoles.length === 0
-  })
+function buildFlowXml(roleNodes: WorkflowNode[], roleFlow: Map<string, RoleFlowInfo>): string {
+  const L: string[] = []
 
-  if (roots.length === 0) {
-    return roleNodes.map((r) => r.title).join(' → ')
-  }
-
-  // Detect if it's a simple linear chain
-  const isLinear = roleNodes.every((r) => {
-    const flow = roleFlow.get(r.id)!
-    return flow.downstreamRoles.length <= 1 && flow.upstreamRoles.length <= 1
-  })
-
-  if (isLinear) {
-    // Build linear chain starting from root
-    const chain: string[] = []
-    let current: string | null = roots[0]?.id ?? null
-    const visited = new Set<string>()
-    while (current && !visited.has(current)) {
-      visited.add(current)
-      const node = roleNodes.find((r) => r.id === current)
-      if (node) chain.push(node.title)
-      const flow = roleFlow.get(current)
-      current = flow?.downstreamRoles[0]?.id ?? null
-    }
-    return chain.join(' → ')
-  }
-
-  // Parallel/complex: build ASCII diagram
-  const lines: string[] = []
-  const sinks = roleNodes.filter((r) => {
-    const flow = roleFlow.get(r.id)!
-    return flow.downstreamRoles.length === 0
-  })
-
-  // Show branches from roots
-  if (roots.length === 1 && sinks.length === 1) {
-    const middleNodes = roleNodes.filter((r) => r.id !== roots[0].id && r.id !== sinks[0].id)
-    if (middleNodes.length > 0) {
-      const maxLen = Math.max(...middleNodes.map((m) => m.title.length))
-      lines.push(`         ┌→ ${middleNodes.map((m) => m.title).join(' ─┐')}`)
-      lines.push(`${roots[0].title} ────┤${' '.repeat(maxLen + 4)}├→ ${sinks[0].title}`)
-      lines.push(`         └→ ${' '.repeat(maxLen)} ─┘`)
-      return lines.join('\n')
-    }
-  }
-
-  // Fallback: list flows
+  // Classify each role
   for (const role of roleNodes) {
     const flow = roleFlow.get(role.id)!
-    if (flow.downstreamRoles.length > 0) {
-      lines.push(`${role.title} → ${flow.downstreamRoles.map((d) => d.title).join(', ')}`)
+    const fromAttr = flow.upstreamRoles.length > 0
+      ? ` receives_from="${flow.upstreamRoles.map((u) => u.title).join(', ')}"`
+      : ''
+    const toAttr = flow.downstreamRoles.length > 0
+      ? ` delivers_to="${flow.downstreamRoles.map((d) => d.title).join(', ')}"`
+      : ''
+    const typeAttr = flow.upstreamRoles.length === 0 ? ' entry="true"' : ''
+    const sinkAttr = flow.downstreamRoles.length === 0 ? ' terminal="true"' : ''
+    L.push(`  <node name="${role.title}"${typeAttr}${sinkAttr}${fromAttr}${toAttr} />`)
+  }
+
+  // Explicit edges
+  const edges: string[] = []
+  for (const role of roleNodes) {
+    const flow = roleFlow.get(role.id)!
+    for (const ds of flow.downstreamRoles) {
+      edges.push(`  <edge from="${role.title}" to="${ds.title}" />`)
     }
   }
-  return lines.join('\n') || roleNodes.map((r) => r.title).join(' | ')
+  if (edges.length > 0) {
+    L.push('')
+    for (const e of edges) L.push(e)
+  }
+
+  // If no edges detected, mark as independent parallel
+  if (edges.length === 0 && roleNodes.length > 1) {
+    L.push('')
+    L.push('  <mode>parallel_independent</mode>')
+  }
+
+  return L.join('\n')
 }
 
 function buildHandoffProtocol(roleNodes: WorkflowNode[], roleFlow: Map<string, RoleFlowInfo>): string[] {
