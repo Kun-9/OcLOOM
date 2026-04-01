@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -132,8 +132,34 @@ function CanvasInner() {
     event.dataTransfer.dropEffect = 'move'
   }, [])
 
+  // Keyboard shortcuts: R=Role, C=Context, S=Step, D=Decision, O=Output, N=Note
+  const containerRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const keyMap: Record<string, NodeType> = {
+      r: 'role', c: 'context', s: 'step', d: 'decision', o: 'output', n: 'note',
+    }
+    const handler = (e: KeyboardEvent) => {
+      // Skip if typing in an input/textarea
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      const type = keyMap[e.key.toLowerCase()]
+      if (!type) return
+
+      // Place at viewport center
+      const container = containerRef.current
+      if (!container) return
+      const rect = container.getBoundingClientRect()
+      const position = screenToFlowPosition({
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+      })
+      useWorkflowStore.getState().addNode(type, position)
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [screenToFlowPosition])
+
   return (
-    <div className="h-full w-full" onDrop={onDrop} onDragOver={onDragOver}>
+    <div ref={containerRef} className="h-full w-full" onDrop={onDrop} onDragOver={onDragOver}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
