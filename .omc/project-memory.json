@@ -170,6 +170,13 @@
       ]
     }
   },
-  "hotPaths": [],
+  "hotPaths": [
+    {
+      "path": "src/components/canvas/Canvas.tsx",
+      "accessCount": 3,
+      "lastAccessed": 1775036956745,
+      "type": "file"
+    }
+  ],
   "userDirectives": []
 }

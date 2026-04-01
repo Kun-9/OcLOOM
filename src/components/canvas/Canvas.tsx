@@ -139,13 +139,15 @@ function CanvasInner() {
   const [ghostPos, setGhostPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
 
   useEffect(() => {
+    // Map both English and Korean (한글) keyboard layouts
     const keyMap: Record<string, NodeType> = {
       r: 'role', c: 'context', s: 'step', d: 'decision', o: 'output', n: 'note',
+      ㄱ: 'role', ㅊ: 'context', ㄴ: 'step', ㅇ: 'decision', ㅐ: 'output', ㅜ: 'note',
     }
     const handler = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-      if (e.key === 'Escape') { setPendingNodeType(null); return }
-      const type = keyMap[e.key.toLowerCase()]
+      if (e.key === 'Escape' || e.key === 'ㅂ') { setPendingNodeType(null); return }
+      const type = keyMap[e.key.toLowerCase()] || keyMap[e.key]
       if (type) setPendingNodeType(type)
     }
     window.addEventListener('keydown', handler)
@@ -166,8 +168,13 @@ function CanvasInner() {
     setPendingNodeType(null)
   }, [pendingNodeType, screenToFlowPosition])
 
-  const nodeLabels: Record<string, string> = {
-    role: 'ROLE', context: 'CTX', step: 'STEP', decision: 'IF', output: 'OUT', note: 'NOTE',
+  const ghostConfig: Record<string, { tag: string; label: string; border: string; text: string; bg: string }> = {
+    role: { tag: 'ROLE', label: 'Role', border: 'border-l-[--color-node-role]', text: 'text-[--color-node-role]', bg: '#1a1508' },
+    context: { tag: 'CTX', label: 'Context', border: 'border-l-[--color-node-context]', text: 'text-[--color-node-context]', bg: '#0c1518' },
+    step: { tag: 'STEP', label: 'Step', border: 'border-l-[--color-node-step]', text: 'text-[--color-node-step]', bg: '#0c1610' },
+    decision: { tag: 'IF', label: 'Decision', border: 'border-l-[--color-node-decision]', text: 'text-[--color-node-decision]', bg: '#18160a' },
+    output: { tag: 'OUT', label: 'Output', border: 'border-l-[--color-node-output]', text: 'text-[--color-node-output]', bg: '#14101a' },
+    note: { tag: 'NOTE', label: 'Note', border: 'border-l-[--color-node-note]', text: 'text-[--color-node-note]', bg: '#141416' },
   }
 
   return (
@@ -180,16 +187,22 @@ function CanvasInner() {
       onClick={onCanvasClick}
       style={{ cursor: pendingNodeType ? 'crosshair' : undefined }}
     >
-      {/* Ghost node following mouse */}
-      {pendingNodeType && (
-        <div
-          className="fixed pointer-events-none z-50 opacity-60 border border-dashed border-[--color-accent] bg-[--color-surface-overlay] rounded-sm px-3 py-2"
-          style={{ left: ghostPos.x + 12, top: ghostPos.y + 12 }}
-        >
-          <span className="text-[10px] font-mono font-semibold text-[--color-accent]">{nodeLabels[pendingNodeType]}</span>
-          <span className="text-[10px] text-[--color-text-muted] ml-2">Click to place · Esc to cancel</span>
-        </div>
-      )}
+      {/* Ghost node - mimics actual node appearance */}
+      {pendingNodeType && (() => {
+        const cfg = ghostConfig[pendingNodeType]
+        return (
+          <div
+            className={`fixed pointer-events-none z-50 opacity-50 border border-[--color-border] border-l-2 ${cfg.border} rounded-sm px-3 py-2.5 min-w-[150px]`}
+            style={{ left: ghostPos.x - 75, top: ghostPos.y - 20, background: cfg.bg }}
+          >
+            <div className="flex items-center gap-2 mb-0.5">
+              <span className={`text-[9px] font-mono font-semibold tracking-wider ${cfg.text}`}>{cfg.tag}</span>
+              <span className="text-xs font-medium text-[--color-text-primary]">{cfg.label}</span>
+            </div>
+            <p className="text-[10px] text-[--color-text-muted]">Click to place · Esc cancel</p>
+          </div>
+        )
+      })()}
       <ReactFlow
         nodes={nodes}
         edges={edges}
