@@ -1,4 +1,4 @@
-import { WorkflowNode, WorkflowEdge, InputProperties, ProcessProperties, DecisionProperties, OutputProperties } from '../types'
+import type { WorkflowNode, WorkflowEdge, InputProperties, ProcessProperties, DecisionProperties, OutputProperties } from '../types'
 import { topologicalSort } from './topologicalSort'
 
 export function generatePrompt(nodes: WorkflowNode[], edges: WorkflowEdge[]): string {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { generatePrompt } from '../engine/promptGenerator'
-import { WorkflowNode, WorkflowEdge } from '../types'
+import type { WorkflowNode, WorkflowEdge } from '../types'
 
 function makeNode(overrides: Partial<WorkflowNode> & { id: string; type: WorkflowNode['type'] }): WorkflowNode {
   return {

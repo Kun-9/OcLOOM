@@ -35,7 +35,7 @@ function toFlowNodes(wfNodes: WorkflowNode[]): Node[] {
     position: n.position,
     data: {
       label: n.title,
-      ...(n.properties as Record<string, unknown>),
+      ...(n.properties as unknown as Record<string, unknown>),
     },
   }))
 }

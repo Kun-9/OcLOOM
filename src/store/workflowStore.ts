@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { WorkflowNode, WorkflowEdge, NodeType, NodeProperties, createDefaultProperties } from '../types'
+import { createDefaultProperties } from '../types'
+import type { WorkflowNode, WorkflowEdge, NodeType, NodeProperties } from '../types'
 
 interface WorkflowState {
   nodes: WorkflowNode[]
