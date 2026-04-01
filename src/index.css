@@ -9,9 +9,10 @@
   --color-surface-overlay: #1a1a1e;
   --color-border: #2a2a2e;
   --color-border-subtle: #1e1e22;
-  --color-text-primary: #e8e6e3;
-  --color-text-secondary: #8a8a8e;
-  --color-text-muted: #555558;
+  --color-text-primary: #b8b6b2;
+  --color-text-secondary: #7a7a7e;
+  --color-text-muted: #4a4a4e;
+  --color-edge: #505058;
   --color-accent: #4a9eff;
 
   --color-node-orchestrator: #e8364e;

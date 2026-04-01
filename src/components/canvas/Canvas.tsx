@@ -53,7 +53,7 @@ function toFlowEdges(wfEdges: { id: string; source: string; target: string; labe
     target: e.target,
     label: e.label,
     animated: true,
-    style: { stroke: '#2a2a2e' },
+    style: { stroke: '#505058', strokeWidth: 2 },
   }))
 }
 
