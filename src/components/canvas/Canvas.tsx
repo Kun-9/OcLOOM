@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -133,33 +133,63 @@ function CanvasInner() {
   }, [])
 
   // Keyboard shortcuts: R=Role, C=Context, S=Step, D=Decision, O=Output, N=Note
+  // Press key → ghost follows mouse → click to place, Escape to cancel
   const containerRef = useRef<HTMLDivElement>(null)
+  const [pendingNodeType, setPendingNodeType] = useState<NodeType | null>(null)
+  const [ghostPos, setGhostPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
+
   useEffect(() => {
     const keyMap: Record<string, NodeType> = {
       r: 'role', c: 'context', s: 'step', d: 'decision', o: 'output', n: 'note',
     }
     const handler = (e: KeyboardEvent) => {
-      // Skip if typing in an input/textarea
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (e.key === 'Escape') { setPendingNodeType(null); return }
       const type = keyMap[e.key.toLowerCase()]
-      if (!type) return
-
-      // Place at viewport center
-      const container = containerRef.current
-      if (!container) return
-      const rect = container.getBoundingClientRect()
-      const position = screenToFlowPosition({
-        x: rect.left + rect.width / 2,
-        y: rect.top + rect.height / 2,
-      })
-      useWorkflowStore.getState().addNode(type, position)
+      if (type) setPendingNodeType(type)
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [screenToFlowPosition])
+  }, [])
+
+  const onMouseMove = useCallback((e: React.MouseEvent) => {
+    if (pendingNodeType) setGhostPos({ x: e.clientX, y: e.clientY })
+  }, [pendingNodeType])
+
+  const onCanvasClick = useCallback((e: React.MouseEvent) => {
+    if (!pendingNodeType) return
+    const position = screenToFlowPosition({
+      x: e.clientX - 80,
+      y: e.clientY - 30,
+    })
+    useWorkflowStore.getState().addNode(pendingNodeType, position)
+    setPendingNodeType(null)
+  }, [pendingNodeType, screenToFlowPosition])
+
+  const nodeLabels: Record<string, string> = {
+    role: 'ROLE', context: 'CTX', step: 'STEP', decision: 'IF', output: 'OUT', note: 'NOTE',
+  }
 
   return (
-    <div ref={containerRef} className="h-full w-full" onDrop={onDrop} onDragOver={onDragOver}>
+    <div
+      ref={containerRef}
+      className="h-full w-full relative"
+      onDrop={onDrop}
+      onDragOver={onDragOver}
+      onMouseMove={onMouseMove}
+      onClick={onCanvasClick}
+      style={{ cursor: pendingNodeType ? 'crosshair' : undefined }}
+    >
+      {/* Ghost node following mouse */}
+      {pendingNodeType && (
+        <div
+          className="fixed pointer-events-none z-50 opacity-60 border border-dashed border-[--color-accent] bg-[--color-surface-overlay] rounded-sm px-3 py-2"
+          style={{ left: ghostPos.x + 12, top: ghostPos.y + 12 }}
+        >
+          <span className="text-[10px] font-mono font-semibold text-[--color-accent]">{nodeLabels[pendingNodeType]}</span>
+          <span className="text-[10px] text-[--color-text-muted] ml-2">Click to place · Esc to cancel</span>
+        </div>
+      )}
       <ReactFlow
         nodes={nodes}
         edges={edges}
