@@ -84,6 +84,15 @@ function CanvasInner() {
     []
   )
 
+  const isValidConnection = useCallback((connection: Connection | Edge) => {
+    // No self-loops
+    if (connection.source === connection.target) return false
+    // Nothing can connect TO the orchestrator
+    const targetNode = storeRef.current.nodes.find((n) => n.id === connection.target)
+    if (targetNode?.type === 'orchestrator') return false
+    return true
+  }, [])
+
   const onNodeDragStop = useCallback(
     (_: unknown, node: Node) => {
       storeRef.current.updateNodePosition(node.id, node.position)
@@ -134,6 +143,7 @@ function CanvasInner() {
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
+        isValidConnection={isValidConnection}
         onNodeDragStop={onNodeDragStop}
         onNodeClick={onNodeClick}
         onPaneClick={onPaneClick}

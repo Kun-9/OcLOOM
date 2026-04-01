@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useWorkflowStore } from '../../store/workflowStore'
 import { generatePrompts } from '../../engine/promptGenerator'
 
@@ -6,24 +6,34 @@ export function PromptPreview() {
   const { nodes, edges } = useWorkflowStore()
   const [isExpanded, setIsExpanded] = useState(true)
   const [activeTab, setActiveTab] = useState(0)
-  const [copied, setCopied] = useState(false)
+  const [copiedSource, setCopiedSource] = useState<string | null>(null)
 
   const prompts = useMemo(() => generatePrompts(nodes, edges), [nodes, edges])
 
   const currentPrompt = prompts[activeTab] ?? null
 
+  useEffect(() => {
+    if (activeTab >= prompts.length && prompts.length > 0) {
+      setActiveTab(0)
+    }
+  }, [activeTab, prompts.length])
+
   const handleCopy = async () => {
     if (!currentPrompt) return
-    await navigator.clipboard.writeText(currentPrompt.content)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    try {
+      await navigator.clipboard.writeText(currentPrompt.content)
+      setCopiedSource('single')
+      setTimeout(() => setCopiedSource(null), 2000)
+    } catch { /* clipboard not available */ }
   }
 
   const handleCopyAll = async () => {
     const all = prompts.map((p) => `# ${p.label}\n\n${p.content}`).join('\n\n---\n\n')
-    await navigator.clipboard.writeText(all)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    try {
+      await navigator.clipboard.writeText(all)
+      setCopiedSource('all')
+      setTimeout(() => setCopiedSource(null), 2000)
+    } catch { /* clipboard not available */ }
   }
 
   const handleDownload = () => {
@@ -46,11 +56,6 @@ export function PromptPreview() {
     a.download = 'all-prompts.md'
     a.click()
     URL.revokeObjectURL(url)
-  }
-
-  // Reset activeTab if it's out of bounds
-  if (activeTab >= prompts.length && prompts.length > 0) {
-    setActiveTab(0)
   }
 
   if (!isExpanded) {
@@ -79,10 +84,10 @@ export function PromptPreview() {
         </div>
         <div className="flex items-center gap-2">
           <button onClick={handleCopy} className="px-3 py-1 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white">
-            {copied ? 'Copied!' : 'Copy'}
+            {copiedSource === 'single' ? 'Copied!' : 'Copy'}
           </button>
           <button onClick={handleCopyAll} className="px-3 py-1 text-xs rounded bg-blue-800 hover:bg-blue-700 text-blue-200">
-            Copy All
+            {copiedSource === 'all' ? 'Copied!' : 'Copy All'}
           </button>
           <button onClick={handleDownload} className="px-3 py-1 text-xs rounded bg-gray-700 hover:bg-gray-600 text-gray-300">
             Download

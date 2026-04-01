@@ -7,6 +7,7 @@ interface WorkflowState {
   edges: WorkflowEdge[]
   selectedNodeId: string | null
   workflowName: string
+  nodeCounter: number
 
   addNode: (type: NodeType, position: { x: number; y: number }) => void
   removeNode: (id: string) => void
@@ -20,8 +21,6 @@ interface WorkflowState {
   clearWorkflow: () => void
   loadWorkflow: (nodes: WorkflowNode[], edges: WorkflowEdge[], name: string) => void
 }
-
-let nodeCounter = 0
 
 const ORCHESTRATOR_NODE: WorkflowNode = {
   id: 'orchestrator',
@@ -37,15 +36,18 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
   edges: [],
   selectedNodeId: null,
   workflowName: 'Untitled',
+  nodeCounter: 0,
 
   addNode: (type, position) =>
     set((state) => {
       if (type === 'orchestrator') return state // Can't add manually
+      const counter = state.nodeCounter + 1
       return {
+        nodeCounter: counter,
         nodes: [
           ...state.nodes,
           {
-            id: `node-${++nodeCounter}`,
+            id: `node-${counter}`,
             type,
             title: type.charAt(0).toUpperCase() + type.slice(1),
             description: '',
@@ -82,12 +84,11 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
     })),
 
   addEdge: (source, target) =>
-    set((state) => ({
-      edges: [
-        ...state.edges,
-        { id: `edge-${source}-${target}`, source, target },
-      ],
-    })),
+    set((state) => {
+      const id = `edge-${source}-${target}`
+      if (state.edges.some((e) => e.id === id)) return state
+      return { edges: [...state.edges, { id, source, target }] }
+    }),
 
   removeEdge: (id) =>
     set((state) => ({
@@ -99,7 +100,7 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
   setWorkflowName: (name) => set({ workflowName: name }),
 
   clearWorkflow: () =>
-    set({ nodes: [{ ...ORCHESTRATOR_NODE }], edges: [], selectedNodeId: null, workflowName: 'Untitled' }),
+    set({ nodes: [{ ...ORCHESTRATOR_NODE }], edges: [], selectedNodeId: null, workflowName: 'Untitled', nodeCounter: 0 }),
 
   loadWorkflow: (nodes, edges, name) =>
     set({

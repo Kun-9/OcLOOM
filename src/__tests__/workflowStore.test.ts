@@ -17,6 +17,7 @@ describe('workflowStore', () => {
       edges: [],
       selectedNodeId: null,
       workflowName: 'Untitled',
+      nodeCounter: 0,
     })
   })
 
