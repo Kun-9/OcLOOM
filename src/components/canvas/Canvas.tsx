@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect } from 'react'
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -60,15 +60,11 @@ function toFlowEdges(wfEdges: { id: string; source: string; target: string; labe
 function CanvasInner() {
   const storeNodes = useWorkflowStore((s) => s.nodes)
   const storeEdges = useWorkflowStore((s) => s.edges)
-  const storeActions = useWorkflowStore()
   const { screenToFlowPosition } = useReactFlow()
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
 
   // Sync store -> React Flow via React lifecycle
-  const storeRef = useRef(storeActions)
-  storeRef.current = storeActions
-
   useEffect(() => {
     setNodes(toFlowNodes(storeNodes))
   }, [storeNodes, setNodes])
@@ -77,40 +73,39 @@ function CanvasInner() {
     setEdges(toFlowEdges(storeEdges))
   }, [storeEdges, setEdges])
 
+  // Use getState() for actions — no full-store subscription
   const onConnect = useCallback(
     (params: Connection) => {
       if (params.source && params.target) {
-        storeRef.current.addEdge(params.source, params.target)
+        useWorkflowStore.getState().addEdge(params.source, params.target)
       }
     },
     []
   )
 
   const isValidConnection = useCallback((connection: Connection | Edge) => {
-    // No self-loops
     if (connection.source === connection.target) return false
-    // Nothing can connect TO the orchestrator
-    const targetNode = storeRef.current.nodes.find((n) => n.id === connection.target)
+    const targetNode = useWorkflowStore.getState().nodes.find((n) => n.id === connection.target)
     if (targetNode?.type === 'orchestrator') return false
     return true
   }, [])
 
   const onNodeDragStop = useCallback(
     (_: unknown, node: Node) => {
-      storeRef.current.updateNodePosition(node.id, node.position)
+      useWorkflowStore.getState().updateNodePosition(node.id, node.position)
     },
     []
   )
 
   const onNodeClick = useCallback(
     (_: unknown, node: Node) => {
-      storeRef.current.selectNode(node.id)
+      useWorkflowStore.getState().selectNode(node.id)
     },
     []
   )
 
   const onPaneClick = useCallback(() => {
-    storeRef.current.selectNode(null)
+    useWorkflowStore.getState().selectNode(null)
   }, [])
 
   const onDrop = useCallback(
@@ -127,7 +122,7 @@ function CanvasInner() {
         y: event.clientY - nodeHeight / 2,
       })
 
-      storeRef.current.addNode(type, position)
+      useWorkflowStore.getState().addNode(type, position)
     },
     [screenToFlowPosition]
   )

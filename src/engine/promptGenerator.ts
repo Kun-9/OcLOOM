@@ -37,7 +37,7 @@ export function generatePrompts(nodes: WorkflowNode[], edges: WorkflowEdge[]): G
 
   // Generate orchestrator prompt
   if (orchestratorNode) {
-    results.push(buildOrchestratorPrompt(orchestratorNode, roleNodes, roleFlow))
+    results.push(buildOrchestratorPrompt(orchestratorNode, roleNodes, roleFlow, adjacency, nodeMap, roleIds))
   }
 
   // Generate per-role prompts
@@ -133,7 +133,10 @@ function detectRoleFlow(
 function buildOrchestratorPrompt(
   orchestratorNode: WorkflowNode,
   roleNodes: WorkflowNode[],
-  roleFlow: Map<string, RoleFlowInfo>
+  roleFlow: Map<string, RoleFlowInfo>,
+  adjacency: Map<string, string[]>,
+  nodeMap: Map<string, WorkflowNode>,
+  roleIds: Set<string>
 ): GeneratedPrompt {
   const orchProps = orchestratorNode.properties as OrchestratorProperties
   const L: string[] = []
@@ -158,7 +161,7 @@ function buildOrchestratorPrompt(
     L.push(buildFlowXml(roleNodes, roleFlow))
     L.push('</execution_flow>')
 
-    const handoffs = buildHandoffProtocol(roleNodes, roleFlow)
+    const handoffs = buildHandoffProtocol(roleNodes, roleFlow, adjacency, nodeMap, roleIds)
     if (handoffs.length > 0) {
       L.push('')
       L.push('<handoff_protocol>')
@@ -222,12 +225,30 @@ function buildFlowXml(roleNodes: WorkflowNode[], roleFlow: Map<string, RoleFlowI
   return L.join('\n')
 }
 
-function buildHandoffProtocol(roleNodes: WorkflowNode[], roleFlow: Map<string, RoleFlowInfo>): string[] {
+function buildHandoffProtocol(
+  roleNodes: WorkflowNode[],
+  roleFlow: Map<string, RoleFlowInfo>,
+  adjacency: Map<string, string[]>,
+  nodeMap: Map<string, WorkflowNode>,
+  roleIds: Set<string>
+): string[] {
   const handoffs: string[] = []
   for (const role of roleNodes) {
     const flow = roleFlow.get(role.id)!
+    if (flow.downstreamRoles.length === 0) continue
+
+    // Collect expected outputs from this role's steps
+    const scopedNodes = getReachableNodes(role.id, adjacency, nodeMap, roleIds)
+    const outputs = scopedNodes
+      .filter((n) => n.type === 'step')
+      .map((n) => (n.properties as StepProperties).expectedOutput)
+      .filter(Boolean)
+
     for (const downstream of flow.downstreamRoles) {
-      handoffs.push(`- **${role.title} → ${downstream.title}:** Pass ${role.title}'s analysis results as input context`)
+      const deliverable = outputs.length > 0
+        ? outputs.join(', ')
+        : `${role.title}'s analysis results`
+      handoffs.push(`  <handoff from="${role.title}" to="${downstream.title}">${deliverable}</handoff>`)
     }
   }
   return handoffs
