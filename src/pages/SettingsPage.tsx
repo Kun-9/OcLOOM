@@ -16,12 +16,12 @@ const defaultSettings: AppSettings = {
 }
 
 function getSettings(): AppSettings {
-  const raw = localStorage.getItem('promptflow:settings')
+  const raw = localStorage.getItem('ocloom:settings')
   return raw ? { ...defaultSettings, ...JSON.parse(raw) } : defaultSettings
 }
 
 function saveSettings(settings: AppSettings) {
-  localStorage.setItem('promptflow:settings', JSON.stringify(settings))
+  localStorage.setItem('ocloom:settings', JSON.stringify(settings))
 }
 
 export function SettingsPage() {
@@ -39,7 +39,7 @@ export function SettingsPage() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `promptflow-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = `ocloom-backup-${new Date().toISOString().slice(0, 10)}.json`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -110,7 +110,7 @@ export function SettingsPage() {
 
       <section>
         <h3 className="text-[10px] font-medium text-[--color-text-muted] uppercase tracking-[0.15em] mb-4">About</h3>
-        <p className="text-[--color-text-muted] text-[10px] font-mono">PromptFlow v1.0.0 — Visual Workflow Prompt Orchestrator</p>
+        <p className="text-[--color-text-muted] text-[10px] font-mono">OcLoom v1.0.0 — Visual Workflow Prompt Orchestrator</p>
       </section>
     </div>
   )

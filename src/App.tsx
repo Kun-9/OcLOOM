@@ -9,7 +9,7 @@ function App() {
       <div className="h-screen flex flex-col bg-[--color-surface] text-[--color-text-primary]">
         <nav className="flex items-center gap-1 px-4 h-11 border-b border-[--color-border-subtle] bg-[--color-surface]">
           <span className="text-sm font-semibold tracking-tight mr-6 text-[--color-text-primary]">
-            prompt<span className="text-[--color-accent]">flow</span>
+            Oc<span className="text-[--color-accent]">Loom</span>
           </span>
           <NavLink to="/" className={({ isActive }) =>
             `px-3 py-1.5 text-xs font-medium tracking-wide uppercase transition-colors ${isActive ? 'text-[--color-text-primary] bg-[--color-surface-raised]' : 'text-[--color-text-muted] hover:text-[--color-text-secondary]'}`

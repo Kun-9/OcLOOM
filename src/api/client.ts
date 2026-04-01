@@ -28,14 +28,14 @@ function createLocalStorageClient(): ApiClient {
   return {
     workflows: {
       async list() {
-        return getStore<Workflow>('promptflow:workflows')
+        return getStore<Workflow>('ocloom:workflows')
       },
       async get(id) {
-        const all = getStore<Workflow>('promptflow:workflows')
+        const all = getStore<Workflow>('ocloom:workflows')
         return all.find((w) => w.id === id) ?? null
       },
       async save(workflow) {
-        const all = getStore<Workflow>('promptflow:workflows')
+        const all = getStore<Workflow>('ocloom:workflows')
         const idx = all.findIndex((w) => w.id === workflow.id)
         const now = new Date().toISOString()
         const updated = { ...workflow, updatedAt: now, createdAt: workflow.createdAt || now }
@@ -44,36 +44,36 @@ function createLocalStorageClient(): ApiClient {
         } else {
           all.push(updated)
         }
-        setStore('promptflow:workflows', all)
+        setStore('ocloom:workflows', all)
         return updated
       },
       async delete(id) {
-        const all = getStore<Workflow>('promptflow:workflows')
-        setStore('promptflow:workflows', all.filter((w) => w.id !== id))
+        const all = getStore<Workflow>('ocloom:workflows')
+        setStore('ocloom:workflows', all.filter((w) => w.id !== id))
       },
     },
     skills: {
       async list() {
-        return getStore<Skill>('promptflow:skills')
+        return getStore<Skill>('ocloom:skills')
       },
       async get(id) {
-        const all = getStore<Skill>('promptflow:skills')
+        const all = getStore<Skill>('ocloom:skills')
         return all.find((s) => s.id === id) ?? null
       },
       async save(skill) {
-        const all = getStore<Skill>('promptflow:skills')
+        const all = getStore<Skill>('ocloom:skills')
         const idx = all.findIndex((s) => s.id === skill.id)
         if (idx >= 0) {
           all[idx] = skill
         } else {
           all.push(skill)
         }
-        setStore('promptflow:skills', all)
+        setStore('ocloom:skills', all)
         return skill
       },
       async delete(id) {
-        const all = getStore<Skill>('promptflow:skills')
-        setStore('promptflow:skills', all.filter((s) => s.id !== id))
+        const all = getStore<Skill>('ocloom:skills')
+        setStore('ocloom:skills', all.filter((s) => s.id !== id))
       },
     },
   }

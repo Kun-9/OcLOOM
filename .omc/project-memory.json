@@ -176,6 +176,18 @@
       "accessCount": 3,
       "lastAccessed": 1775036956745,
       "type": "file"
+    },
+    {
+      "path": "index.html",
+      "accessCount": 3,
+      "lastAccessed": 1775037033959,
+      "type": "directory"
+    },
+    {
+      "path": "src/App.tsx",
+      "accessCount": 2,
+      "lastAccessed": 1775036993971,
+      "type": "file"
     }
   ],
   "userDirectives": []
