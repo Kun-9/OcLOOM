@@ -50,6 +50,49 @@ body {
   width: auto !important;
 }
 
+/* React Flow overrides for dark mode */
+.react-flow__controls {
+  background: #141416 !important;
+  border: 1px solid #2a2a2e !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+.react-flow__controls button {
+  background: #141416 !important;
+  border-color: #1e1e22 !important;
+  fill: #4a4a4e !important;
+}
+.react-flow__controls button:hover {
+  background: #1a1a1e !important;
+}
+.react-flow__minimap {
+  background: #0c0c0e !important;
+  border: 1px solid #1e1e22 !important;
+  border-radius: 2px !important;
+  bottom: 270px !important;
+}
+.react-flow__minimap svg,
+.react-flow__minimap-svg {
+  background: #0c0c0e !important;
+}
+.react-flow__minimap-mask {
+  fill: #0c0c0e !important;
+  opacity: 0.8 !important;
+}
+.react-flow__minimap-node {
+  stroke: none !important;
+}
+.react-flow__edge-path {
+  stroke: #606068 !important;
+  stroke-width: 2 !important;
+}
+.react-flow__edge.animated .react-flow__edge-path {
+  stroke: #606068 !important;
+}
+.react-flow__attribution {
+  display: none !important;
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
