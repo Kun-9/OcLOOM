@@ -1,5 +1,6 @@
 import { Canvas } from '../components/canvas/Canvas'
 import { NodePalette } from '../components/canvas/NodePalette'
+import { PropertiesPanel } from '../components/canvas/PropertiesPanel'
 
 export function CanvasPage() {
   return (
@@ -8,6 +9,7 @@ export function CanvasPage() {
       <div className="flex-1 relative">
         <Canvas />
       </div>
+      <PropertiesPanel />
     </div>
   )
 }
