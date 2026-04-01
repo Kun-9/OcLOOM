@@ -58,22 +58,24 @@ function toFlowEdges(wfEdges: { id: string; source: string; target: string; labe
 }
 
 function CanvasInner() {
-  const store = useWorkflowStore()
+  const storeNodes = useWorkflowStore((s) => s.nodes)
+  const storeEdges = useWorkflowStore((s) => s.edges)
+  const storeActions = useWorkflowStore()
   const { screenToFlowPosition } = useReactFlow()
-  const [nodes, setNodes, onNodesChange] = useNodesState(toFlowNodes(store.nodes))
-  const [edges, setEdges, onEdgesChange] = useEdgesState(toFlowEdges(store.edges))
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>([])
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
 
-  // Sync store -> React Flow
-  const storeRef = useRef(store)
-  storeRef.current = store
+  // Sync store -> React Flow via React lifecycle
+  const storeRef = useRef(storeActions)
+  storeRef.current = storeActions
 
   useEffect(() => {
-    const unsub = useWorkflowStore.subscribe((state) => {
-      setNodes(toFlowNodes(state.nodes))
-      setEdges(toFlowEdges(state.edges))
-    })
-    return unsub
-  }, [setNodes, setEdges])
+    setNodes(toFlowNodes(storeNodes))
+  }, [storeNodes, setNodes])
+
+  useEffect(() => {
+    setEdges(toFlowEdges(storeEdges))
+  }, [storeEdges, setEdges])
 
   const onConnect = useCallback(
     (params: Connection) => {
