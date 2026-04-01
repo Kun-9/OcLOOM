@@ -9,7 +9,6 @@ export function PromptPreview() {
   const [copiedSource, setCopiedSource] = useState<string | null>(null)
 
   const prompts = useMemo(() => generatePrompts(nodes, edges), [nodes, edges])
-
   const currentPrompt = prompts[activeTab] ?? null
 
   useEffect(() => {
@@ -62,64 +61,60 @@ export function PromptPreview() {
     return (
       <button
         onClick={() => setIsExpanded(true)}
-        className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-gray-800 border border-gray-700 rounded-full px-4 py-2 text-sm text-gray-300 hover:bg-gray-700 z-10"
+        className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-[--color-surface-raised] border border-[--color-border] rounded-sm px-4 py-1.5 text-[11px] text-[--color-text-secondary] hover:bg-[--color-surface-overlay] z-10 font-medium tracking-wide transition-colors"
       >
-        Show Prompt Preview ({prompts.length} prompts)
+        PROMPTS ({prompts.length})
       </button>
     )
   }
 
-  const tabColors: Record<string, string> = {
-    orchestrator: 'border-rose-400 text-rose-400',
-    role: 'border-amber-400 text-amber-400',
-  }
-
   return (
-    <div className="absolute bottom-0 left-0 right-0 h-72 bg-gray-900 border-t border-gray-700 flex flex-col z-10">
+    <div className="absolute bottom-0 left-0 right-0 h-64 bg-[--color-surface-raised] border-t border-[--color-border] flex flex-col z-10">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-2 border-b border-gray-800">
-        <div className="flex items-center gap-3">
-          <h3 className="text-sm font-medium text-gray-300">Prompts</h3>
-          <span className="text-xs text-gray-600">{prompts.length} generated</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <button onClick={handleCopy} className="px-3 py-1 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white">
-            {copiedSource === 'single' ? 'Copied!' : 'Copy'}
+      <div className="flex items-center justify-between px-3 h-8 border-b border-[--color-border-subtle] shrink-0">
+        <span className="text-[10px] font-medium text-[--color-text-muted] uppercase tracking-[0.15em]">
+          Prompts <span className="text-[--color-text-muted] opacity-50">{prompts.length}</span>
+        </span>
+        <div className="flex items-center gap-1">
+          <button onClick={handleCopy} className="px-2 py-0.5 text-[10px] rounded-sm bg-[--color-accent] text-white font-medium tracking-wide hover:opacity-90 transition-opacity">
+            {copiedSource === 'single' ? 'COPIED' : 'COPY'}
           </button>
-          <button onClick={handleCopyAll} className="px-3 py-1 text-xs rounded bg-blue-800 hover:bg-blue-700 text-blue-200">
-            {copiedSource === 'all' ? 'Copied!' : 'Copy All'}
+          <button onClick={handleCopyAll} className="px-2 py-0.5 text-[10px] rounded-sm bg-[--color-surface-overlay] text-[--color-text-secondary] font-medium tracking-wide hover:bg-[--color-border] transition-colors">
+            {copiedSource === 'all' ? 'COPIED' : 'ALL'}
           </button>
-          <button onClick={handleDownload} className="px-3 py-1 text-xs rounded bg-gray-700 hover:bg-gray-600 text-gray-300">
-            Download
+          <button onClick={handleDownload} className="px-2 py-0.5 text-[10px] rounded-sm bg-[--color-surface-overlay] text-[--color-text-secondary] font-medium tracking-wide hover:bg-[--color-border] transition-colors">
+            DL
           </button>
-          <button onClick={handleDownloadAll} className="px-3 py-1 text-xs rounded bg-gray-700 hover:bg-gray-600 text-gray-300">
-            Download All
+          <button onClick={handleDownloadAll} className="px-2 py-0.5 text-[10px] rounded-sm bg-[--color-surface-overlay] text-[--color-text-secondary] font-medium tracking-wide hover:bg-[--color-border] transition-colors">
+            DL ALL
           </button>
-          <button onClick={() => setIsExpanded(false)} className="text-gray-500 hover:text-gray-300 text-lg leading-none ml-2">
+          <button onClick={() => setIsExpanded(false)} className="ml-1 text-[--color-text-muted] hover:text-[--color-text-secondary] text-sm leading-none transition-colors">
             &times;
           </button>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-0 px-4 border-b border-gray-800 overflow-x-auto">
+      <div className="flex gap-0 px-3 border-b border-[--color-border-subtle] overflow-x-auto shrink-0">
         {prompts.map((p, i) => (
           <button
             key={p.id}
             onClick={() => setActiveTab(i)}
-            className={`px-3 py-2 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
+            className={`px-3 py-1.5 text-[10px] font-medium tracking-wide uppercase border-b transition-colors whitespace-nowrap ${
               i === activeTab
-                ? tabColors[p.type] || 'border-blue-400 text-blue-400'
-                : 'border-transparent text-gray-500 hover:text-gray-300'
+                ? p.type === 'orchestrator'
+                  ? 'border-[--color-node-orchestrator] text-[--color-node-orchestrator]'
+                  : 'border-[--color-node-role] text-[--color-node-role]'
+                : 'border-transparent text-[--color-text-muted] hover:text-[--color-text-secondary]'
             }`}
           >
-            {p.type === 'orchestrator' ? '⬡ ' : '● '}{p.label}
+            {p.label}
           </button>
         ))}
       </div>
 
       {/* Content */}
-      <pre className="flex-1 overflow-auto p-4 text-sm text-gray-300 font-mono whitespace-pre-wrap">
+      <pre className="flex-1 overflow-auto p-3 text-[11px] text-[--color-text-secondary] font-mono whitespace-pre-wrap leading-relaxed">
         {currentPrompt?.content || 'Add Role nodes and connect Steps to generate prompts.'}
       </pre>
     </div>

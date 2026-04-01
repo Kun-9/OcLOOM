@@ -31,11 +31,11 @@ export function SkillsPage() {
   return (
     <div className="p-6 max-w-5xl mx-auto">
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-bold text-white">Skills</h2>
-        <div className="flex gap-2">
+        <h2 className="text-sm font-semibold text-[--color-text-primary] uppercase tracking-[0.15em]">Skills</h2>
+        <div className="flex gap-1.5">
           <button
             onClick={() => setFilter('')}
-            className={`px-3 py-1 text-xs rounded-full ${!filter ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}
+            className={`px-3 py-1 text-[10px] rounded-sm font-medium tracking-wide uppercase transition-colors ${!filter ? 'bg-[--color-accent] text-white' : 'bg-[--color-surface-overlay] text-[--color-text-muted] hover:text-[--color-text-secondary] border border-[--color-border]'}`}
           >
             All
           </button>
@@ -43,7 +43,7 @@ export function SkillsPage() {
             <button
               key={cat}
               onClick={() => setFilter(cat)}
-              className={`px-3 py-1 text-xs rounded-full ${filter === cat ? 'bg-purple-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}
+              className={`px-3 py-1 text-[10px] rounded-sm font-medium tracking-wide uppercase transition-colors ${filter === cat ? 'bg-[--color-node-output] text-white' : 'bg-[--color-surface-overlay] text-[--color-text-muted] hover:text-[--color-text-secondary] border border-[--color-border]'}`}
             >
               {cat}
             </button>
@@ -52,11 +52,11 @@ export function SkillsPage() {
       </div>
       {filtered.length === 0 ? (
         <div className="text-center py-20">
-          <p className="text-gray-500 mb-2">No skills saved yet</p>
-          <p className="text-gray-600 text-sm">Create a workflow and save it as a skill from the Canvas page</p>
+          <p className="text-[--color-text-muted] text-xs mb-2">No skills saved yet</p>
+          <p className="text-[--color-text-muted] text-[10px] opacity-60">Create a workflow and save it as a skill from the Canvas page</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {filtered.map((skill) => (
             <SkillCard key={skill.id} skill={skill} onLoad={handleLoad} onDelete={handleDelete} />
           ))}

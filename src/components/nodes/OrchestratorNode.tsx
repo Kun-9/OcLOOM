@@ -2,13 +2,13 @@ import { Handle, Position, type NodeProps } from '@xyflow/react'
 
 export function OrchestratorNode({ data }: NodeProps) {
   return (
-    <div className="bg-rose-900/90 border-2 border-rose-400 rounded-xl px-5 py-4 min-w-[200px] shadow-xl">
-      <Handle type="source" position={Position.Bottom} className="!bg-rose-400 !w-3 !h-3" />
-      <div className="flex items-center gap-2 mb-1">
-        <span className="text-rose-400 text-sm font-mono font-bold">ORCH</span>
-        <span className="text-white text-sm font-semibold truncate">{data.label as string}</span>
+    <div className="bg-[--color-surface-raised] border border-[--color-border] border-l-2 border-l-[--color-node-orchestrator] rounded-sm px-3 py-2.5 min-w-[180px]">
+      <Handle type="source" position={Position.Bottom} className="!bg-[--color-node-orchestrator] !w-2 !h-2 !border-0" />
+      <div className="flex items-center gap-2 mb-0.5">
+        <span className="text-[9px] font-mono font-semibold text-[--color-node-orchestrator] tracking-wider">ORCH</span>
+        <span className="text-xs font-medium text-[--color-text-primary] truncate">{data.label as string}</span>
       </div>
-      <p className="text-gray-300 text-xs truncate">{(data.mission as string) || 'Set mission...'}</p>
+      <p className="text-[10px] text-[--color-text-muted] truncate">{(data.mission as string) || 'Set mission...'}</p>
     </div>
   )
 }

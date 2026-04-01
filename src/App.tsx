@@ -6,17 +6,19 @@ import { SettingsPage } from './pages/SettingsPage'
 function App() {
   return (
     <BrowserRouter>
-      <div className="h-screen flex flex-col bg-gray-950 text-gray-100">
-        <nav className="flex items-center gap-6 px-6 py-3 border-b border-gray-800">
-          <h1 className="text-lg font-bold text-white">PromptFlow</h1>
+      <div className="h-screen flex flex-col bg-[--color-surface] text-[--color-text-primary]">
+        <nav className="flex items-center gap-1 px-4 h-11 border-b border-[--color-border-subtle] bg-[--color-surface]">
+          <span className="text-sm font-semibold tracking-tight mr-6 text-[--color-text-primary]">
+            prompt<span className="text-[--color-accent]">flow</span>
+          </span>
           <NavLink to="/" className={({ isActive }) =>
-            isActive ? 'text-blue-400' : 'text-gray-400 hover:text-gray-200'
+            `px-3 py-1.5 text-xs font-medium tracking-wide uppercase transition-colors ${isActive ? 'text-[--color-text-primary] bg-[--color-surface-raised]' : 'text-[--color-text-muted] hover:text-[--color-text-secondary]'}`
           }>Canvas</NavLink>
           <NavLink to="/skills" className={({ isActive }) =>
-            isActive ? 'text-blue-400' : 'text-gray-400 hover:text-gray-200'
+            `px-3 py-1.5 text-xs font-medium tracking-wide uppercase transition-colors ${isActive ? 'text-[--color-text-primary] bg-[--color-surface-raised]' : 'text-[--color-text-muted] hover:text-[--color-text-secondary]'}`
           }>Skills</NavLink>
           <NavLink to="/settings" className={({ isActive }) =>
-            isActive ? 'text-blue-400' : 'text-gray-400 hover:text-gray-200'
+            `px-3 py-1.5 text-xs font-medium tracking-wide uppercase transition-colors ${isActive ? 'text-[--color-text-primary] bg-[--color-surface-raised]' : 'text-[--color-text-muted] hover:text-[--color-text-secondary]'}`
           }>Settings</NavLink>
         </nav>
         <main className="flex-1 overflow-hidden">

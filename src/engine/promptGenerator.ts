@@ -110,7 +110,7 @@ interface RoleFlowInfo {
 function detectRoleFlow(
   roleNodes: WorkflowNode[],
   adjacency: Map<string, string[]>,
-  reverseAdj: Map<string, string[]>,
+  _reverseAdj: Map<string, string[]>,
   nodeMap: Map<string, WorkflowNode>,
   roleIds: Set<string>,
   unames: Map<string, string>
@@ -298,10 +298,10 @@ function buildRolePrompt(
   role: WorkflowNode,
   scopedNodes: WorkflowNode[],
   roleFlow: Map<string, RoleFlowInfo>,
-  adjacency: Map<string, string[]>,
+  _adjacency: Map<string, string[]>,
   reverseAdj: Map<string, string[]>,
   nodeMap: Map<string, WorkflowNode>,
-  roleIds: Set<string>,
+  _roleIds: Set<string>,
   unames: Map<string, string>
 ): GeneratedPrompt {
   const roleProps = role.properties as RoleProperties
@@ -431,7 +431,7 @@ function buildRolePrompt(
 function buildFallbackPrompt(
   sorted: string[],
   nodeMap: Map<string, WorkflowNode>,
-  adjacency: Map<string, string[]>,
+  _adjacency: Map<string, string[]>,
   reverseAdj: Map<string, string[]>
 ): GeneratedPrompt | null {
   const sortedNodes = sorted.map((id) => nodeMap.get(id)!).filter((n) => n && n.type !== 'orchestrator')

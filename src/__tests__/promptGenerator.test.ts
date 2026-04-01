@@ -35,9 +35,9 @@ describe('generatePrompts', () => {
     const nodes: WorkflowNode[] = [
       makeNode({ id: 'orch', type: 'orchestrator', title: 'PM', properties: { mission: 'Review PR', goal: '' } }),
       makeNode({ id: 'r1', type: 'role', title: 'Security', properties: { persona: 'Security expert', expertise: 'OWASP', constraints: '' } }),
-      makeNode({ id: 's1', type: 'step', title: 'Check vulns', properties: { action: 'Find vulnerabilities', details: '', perspective: '' } }),
+      makeNode({ id: 's1', type: 'step', title: 'Check vulns', properties: { action: 'Find vulnerabilities', details: '', perspective: '', expectedOutput: '' } }),
       makeNode({ id: 'r2', type: 'role', title: 'Performance', properties: { persona: 'Perf engineer', expertise: 'Profiling', constraints: '' } }),
-      makeNode({ id: 's2', type: 'step', title: 'Check perf', properties: { action: 'Find bottlenecks', details: '', perspective: '' } }),
+      makeNode({ id: 's2', type: 'step', title: 'Check perf', properties: { action: 'Find bottlenecks', details: '', perspective: '', expectedOutput: '' } }),
     ]
     const edges: WorkflowEdge[] = [
       { id: 'e1', source: 'orch', target: 'r1' },
@@ -71,7 +71,7 @@ describe('generatePrompts', () => {
       makeNode({ id: 'orch', type: 'orchestrator', title: 'PM', properties: { mission: '', goal: '' } }),
       makeNode({ id: 'r1', type: 'role', title: 'Analyst', properties: { persona: 'Data analyst', expertise: '', constraints: '' } }),
       makeNode({ id: 'c1', type: 'context', title: 'Sales Data', properties: { data: 'Q4 revenue figures', source: 'DB', description: '' } }),
-      makeNode({ id: 's1', type: 'step', title: 'Analyze', properties: { action: 'Analyze trends', details: '', perspective: '' } }),
+      makeNode({ id: 's1', type: 'step', title: 'Analyze', properties: { action: 'Analyze trends', details: '', perspective: '', expectedOutput: '' } }),
     ]
     const edges: WorkflowEdge[] = [
       { id: 'e1', source: 'orch', target: 'r1' },
@@ -87,8 +87,8 @@ describe('generatePrompts', () => {
 
   it('handles cycle detection', () => {
     const nodes: WorkflowNode[] = [
-      makeNode({ id: '1', type: 'step', title: 'A', properties: { action: 'A', details: '', perspective: '' } }),
-      makeNode({ id: '2', type: 'step', title: 'B', properties: { action: 'B', details: '', perspective: '' } }),
+      makeNode({ id: '1', type: 'step', title: 'A', properties: { action: 'A', details: '', perspective: '', expectedOutput: '' } }),
+      makeNode({ id: '2', type: 'step', title: 'B', properties: { action: 'B', details: '', perspective: '', expectedOutput: '' } }),
     ]
     const edges: WorkflowEdge[] = [
       { id: 'e1', source: '1', target: '2' },
@@ -101,7 +101,7 @@ describe('generatePrompts', () => {
   it('excludes note nodes', () => {
     const nodes: WorkflowNode[] = [
       makeNode({ id: '1', type: 'note', title: 'Internal', properties: { content: 'secret note' } }),
-      makeNode({ id: '2', type: 'step', title: 'Do thing', properties: { action: 'Do it', details: '', perspective: '' } }),
+      makeNode({ id: '2', type: 'step', title: 'Do thing', properties: { action: 'Do it', details: '', perspective: '', expectedOutput: '' } }),
     ]
     const result = generatePrompts(nodes, [])
     const allContent = result.map((p) => p.content).join('')
@@ -111,7 +111,7 @@ describe('generatePrompts', () => {
   it('generates fallback prompt when no roles exist', () => {
     const nodes: WorkflowNode[] = [
       makeNode({ id: 'orch', type: 'orchestrator', title: 'PM', properties: { mission: 'Do stuff', goal: '' } }),
-      makeNode({ id: 's1', type: 'step', title: 'Step 1', properties: { action: 'Do action', details: '', perspective: '' } }),
+      makeNode({ id: 's1', type: 'step', title: 'Step 1', properties: { action: 'Do action', details: '', perspective: '', expectedOutput: '' } }),
       makeNode({ id: 'o1', type: 'output', title: 'Result', properties: { format: 'JSON', tone: '', length: '' } }),
     ]
     const edges: WorkflowEdge[] = [
@@ -129,7 +129,7 @@ describe('generatePrompts', () => {
     const nodes: WorkflowNode[] = [
       makeNode({ id: 'orch', type: 'orchestrator', title: 'PM', properties: { mission: 'Test mission', goal: '' } }),
       makeNode({ id: 'r1', type: 'role', title: 'Dev', properties: { persona: 'Developer', expertise: '', constraints: '' } }),
-      makeNode({ id: 's1', type: 'step', title: 'Code', properties: { action: 'Write code', details: '', perspective: '' } }),
+      makeNode({ id: 's1', type: 'step', title: 'Code', properties: { action: 'Write code', details: '', perspective: '', expectedOutput: '' } }),
     ]
     const edges: WorkflowEdge[] = [
       { id: 'e1', source: 'orch', target: 'r1' },
@@ -145,7 +145,7 @@ describe('generatePrompts', () => {
     const nodes: WorkflowNode[] = [
       makeNode({ id: 'orch', type: 'orchestrator', title: 'PM', properties: { mission: '', goal: '' } }),
       makeNode({ id: 'r1', type: 'role', title: 'Writer', properties: { persona: 'Tech writer', expertise: '', constraints: '' } }),
-      makeNode({ id: 's1', type: 'step', title: 'Write', properties: { action: 'Write docs', details: '', perspective: '' } }),
+      makeNode({ id: 's1', type: 'step', title: 'Write', properties: { action: 'Write docs', details: '', perspective: '', expectedOutput: '' } }),
       makeNode({ id: 'o1', type: 'output', title: 'Docs', properties: { format: 'Markdown', tone: 'Clear', length: 'Detailed' } }),
     ]
     const edges: WorkflowEdge[] = [

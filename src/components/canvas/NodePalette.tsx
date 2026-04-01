@@ -1,12 +1,12 @@
 import type { NodeType } from '../../types'
 
-const nodeOptions: { type: NodeType; label: string; color: string; icon: string }[] = [
-  { type: 'role', label: 'Role', color: 'border-amber-500 text-amber-400', icon: 'ROLE' },
-  { type: 'context', label: 'Context', color: 'border-cyan-500 text-cyan-400', icon: 'CTX' },
-  { type: 'step', label: 'Step', color: 'border-green-500 text-green-400', icon: 'STEP' },
-  { type: 'decision', label: 'Decision', color: 'border-yellow-500 text-yellow-400', icon: 'IF' },
-  { type: 'output', label: 'Output', color: 'border-purple-500 text-purple-400', icon: 'OUT' },
-  { type: 'note', label: 'Note', color: 'border-gray-500 text-gray-400', icon: 'NOTE' },
+const nodeOptions: { type: NodeType; label: string; color: string; tag: string }[] = [
+  { type: 'role', label: 'Role', color: 'border-l-[--color-node-role] text-[--color-node-role]', tag: 'R' },
+  { type: 'context', label: 'Context', color: 'border-l-[--color-node-context] text-[--color-node-context]', tag: 'C' },
+  { type: 'step', label: 'Step', color: 'border-l-[--color-node-step] text-[--color-node-step]', tag: 'S' },
+  { type: 'decision', label: 'Decision', color: 'border-l-[--color-node-decision] text-[--color-node-decision]', tag: '?' },
+  { type: 'output', label: 'Output', color: 'border-l-[--color-node-output] text-[--color-node-output]', tag: 'O' },
+  { type: 'note', label: 'Note', color: 'border-l-[--color-node-note] text-[--color-node-note]', tag: 'N' },
 ]
 
 export function NodePalette() {
@@ -16,17 +16,17 @@ export function NodePalette() {
   }
 
   return (
-    <div className="w-48 bg-gray-900 border-r border-gray-800 p-4 flex flex-col gap-2">
-      <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Nodes</h3>
-      {nodeOptions.map(({ type, label, color, icon }) => (
+    <div className="w-40 bg-[--color-surface-raised] border-r border-[--color-border-subtle] py-3 px-2 flex flex-col gap-1">
+      <span className="text-[10px] font-medium text-[--color-text-muted] uppercase tracking-[0.15em] px-2 mb-1">Nodes</span>
+      {nodeOptions.map(({ type, label, color, tag }) => (
         <div
           key={type}
           draggable
           onDragStart={(e) => onDragStart(e, type)}
-          className={`flex items-center gap-2 px-3 py-2 rounded-md border bg-gray-800/50 cursor-grab active:cursor-grabbing hover:bg-gray-800 transition-colors ${color}`}
+          className={`flex items-center gap-2.5 px-2 py-1.5 border-l-2 bg-transparent cursor-grab active:cursor-grabbing hover:bg-[--color-surface-overlay] transition-colors ${color}`}
         >
-          <span className="text-xs font-mono font-bold">{icon}</span>
-          <span className="text-sm text-gray-200">{label}</span>
+          <span className="text-[10px] font-mono font-semibold w-4 text-center opacity-60">{tag}</span>
+          <span className="text-xs text-[--color-text-secondary]">{label}</span>
         </div>
       ))}
     </div>

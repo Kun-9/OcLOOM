@@ -143,7 +143,7 @@ describe('workflowStore', () => {
         type: 'step' as const,
         title: 'Step',
         description: '',
-        properties: { action: '', details: '', perspective: '' },
+        properties: { action: '', details: '', perspective: '', expectedOutput: '' },
         position: { x: 0, y: 0 },
       },
     ]

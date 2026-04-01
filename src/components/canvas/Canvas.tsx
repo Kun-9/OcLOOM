@@ -53,7 +53,7 @@ function toFlowEdges(wfEdges: { id: string; source: string; target: string; labe
     target: e.target,
     label: e.label,
     animated: true,
-    style: { stroke: '#6b7280' },
+    style: { stroke: '#2a2a2e' },
   }))
 }
 
@@ -146,18 +146,24 @@ function CanvasInner() {
         onPaneClick={onPaneClick}
         nodeTypes={nodeTypes}
         defaultViewport={{ x: 0, y: 0, zoom: 1 }}
-        className="bg-gray-950"
+        className="bg-[--color-surface]"
       >
-        <Background color="#374151" gap={20} />
-        <Controls className="!bg-gray-800 !border-gray-700 [&>button]:!bg-gray-800 [&>button]:!border-gray-700 [&>button]:!fill-gray-300 [&>button:hover]:!bg-gray-700" />
+        <Background color="#1e1e22" gap={20} />
+        <Controls className="!bg-[--color-surface-raised] !border-[--color-border] !rounded-sm [&>button]:!bg-[--color-surface-raised] [&>button]:!border-[--color-border-subtle] [&>button]:!fill-[--color-text-muted] [&>button:hover]:!bg-[--color-surface-overlay]" />
         <MiniMap
           nodeColor={(n) => {
             const colors: Record<string, string> = {
-              orchestrator: '#f43f5e', role: '#f59e0b', context: '#06b6d4', step: '#22c55e', decision: '#eab308', output: '#a855f7', note: '#6b7280',
+              orchestrator: '#e8364e',
+              role: '#d4912a',
+              context: '#2a9dba',
+              step: '#3aa656',
+              decision: '#c4a520',
+              output: '#8a5ec4',
+              note: '#555558',
             }
-            return colors[n.type ?? ''] ?? '#6b7280'
+            return colors[n.type ?? ''] ?? '#555558'
           }}
-          className="!bg-gray-900 !border-gray-700"
+          className="!bg-[--color-surface] !border-[--color-border-subtle] !rounded-sm"
         />
       </ReactFlow>
     </div>

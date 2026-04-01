@@ -4,12 +4,13 @@ import type { OrchestratorProperties, RoleProperties, ContextProperties, StepPro
 function PropertyField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-xs text-gray-500 uppercase tracking-wider">{label}</label>
+      <label className="text-[10px] font-medium text-[--color-text-muted] uppercase tracking-[0.1em]">{label}</label>
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
         rows={2}
-        className="bg-gray-800 border border-gray-700 rounded px-3 py-2 text-sm text-gray-200 resize-none focus:outline-none focus:border-blue-500"
+        className="bg-[--color-surface] border border-[--color-border] rounded-sm px-2.5 py-1.5 text-xs text-[--color-text-primary] resize-none focus:outline-none focus:border-[--color-accent] font-sans transition-colors placeholder:text-[--color-text-muted]"
+        placeholder={`Enter ${label.toLowerCase()}...`}
       />
     </div>
   )
@@ -21,8 +22,8 @@ export function PropertiesPanel() {
 
   if (!node) {
     return (
-      <div className="w-72 bg-gray-900 border-l border-gray-800 p-4 flex items-center justify-center">
-        <p className="text-gray-600 text-sm">Select a node to edit</p>
+      <div className="w-64 bg-[--color-surface-raised] border-l border-[--color-border-subtle] p-4 flex items-center justify-center">
+        <p className="text-[--color-text-muted] text-xs">Select a node</p>
       </div>
     )
   }
@@ -30,6 +31,18 @@ export function PropertiesPanel() {
   const updateProp = (key: string, value: string) => {
     updateNodeProperties(node.id, { ...node.properties, [key]: value } as NodeProperties)
   }
+
+  const typeConfig: Record<string, { color: string; label: string }> = {
+    orchestrator: { color: 'text-[--color-node-orchestrator]', label: 'ORCH' },
+    role: { color: 'text-[--color-node-role]', label: 'ROLE' },
+    context: { color: 'text-[--color-node-context]', label: 'CTX' },
+    step: { color: 'text-[--color-node-step]', label: 'STEP' },
+    decision: { color: 'text-[--color-node-decision]', label: 'IF' },
+    output: { color: 'text-[--color-node-output]', label: 'OUT' },
+    note: { color: 'text-[--color-node-note]', label: 'NOTE' },
+  }
+
+  const cfg = typeConfig[node.type] ?? { color: 'text-[--color-text-muted]', label: node.type }
 
   const renderFields = () => {
     switch (node.type) {
@@ -100,29 +113,25 @@ export function PropertiesPanel() {
     }
   }
 
-  const typeColors: Record<string, string> = {
-    orchestrator: 'text-rose-400',
-    role: 'text-amber-400', context: 'text-cyan-400', step: 'text-green-400',
-    decision: 'text-yellow-400', output: 'text-purple-400', note: 'text-gray-400',
-  }
-
   return (
-    <div className="w-72 bg-gray-900 border-l border-gray-800 p-4 flex flex-col gap-4 overflow-y-auto">
-      <div className="flex items-center justify-between">
-        <span className={`text-xs font-mono font-bold uppercase ${typeColors[node.type]}`}>{node.type}</span>
+    <div className="w-64 bg-[--color-surface-raised] border-l border-[--color-border-subtle] flex flex-col overflow-y-auto">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-[--color-border-subtle]">
+        <span className={`text-[10px] font-mono font-semibold uppercase tracking-wider ${cfg.color}`}>{cfg.label}</span>
         {node.type !== 'orchestrator' && (
-          <button onClick={() => removeNode(node.id)} className="text-red-500 hover:text-red-400 text-xs">Delete</button>
+          <button onClick={() => removeNode(node.id)} className="text-[--color-text-muted] hover:text-[--color-node-orchestrator] text-[10px] uppercase tracking-wider transition-colors">Del</button>
         )}
       </div>
-      <div className="flex flex-col gap-1">
-        <label className="text-xs text-gray-500 uppercase tracking-wider">Title</label>
-        <input
-          value={node.title}
-          onChange={(e) => updateNodeTitle(node.id, e.target.value)}
-          className="bg-gray-800 border border-gray-700 rounded px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-blue-500"
-        />
+      <div className="p-3 flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <label className="text-[10px] font-medium text-[--color-text-muted] uppercase tracking-[0.1em]">Title</label>
+          <input
+            value={node.title}
+            onChange={(e) => updateNodeTitle(node.id, e.target.value)}
+            className="bg-[--color-surface] border border-[--color-border] rounded-sm px-2.5 py-1.5 text-xs text-[--color-text-primary] focus:outline-none focus:border-[--color-accent] font-sans transition-colors"
+          />
+        </div>
+        {renderFields()}
       </div>
-      {renderFields()}
     </div>
   )
 }

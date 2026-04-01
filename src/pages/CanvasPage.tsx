@@ -74,32 +74,32 @@ function Toolbar() {
 
   return (
     <>
-      <div className="flex items-center gap-2 px-4 py-2 bg-gray-900 border-b border-gray-800">
+      <div className="flex items-center gap-1.5 px-3 h-9 bg-[--color-surface-raised] border-b border-[--color-border-subtle]">
         <input
           value={workflowName}
           onChange={(e) => setWorkflowName(e.target.value)}
-          className="bg-gray-800 border border-gray-700 rounded px-2 py-1 text-sm text-gray-200 w-48 focus:outline-none focus:border-blue-500"
+          className="bg-[--color-surface] border border-[--color-border] rounded-sm px-2 py-1 text-xs text-[--color-text-primary] w-44 focus:outline-none focus:border-[--color-accent] font-sans transition-colors"
         />
-        <button onClick={handleSave} disabled={saving} className="px-3 py-1 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50">
+        <button onClick={handleSave} disabled={saving} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-accent] hover:opacity-90 text-white font-medium tracking-wide transition-opacity disabled:opacity-40">
           {saving ? 'Saving...' : 'Save'}
         </button>
-        <button onClick={handleLoad} className="px-3 py-1 text-xs rounded bg-gray-700 hover:bg-gray-600 text-gray-300">Load</button>
-        <button onClick={handleImportMd} className="px-3 py-1 text-xs rounded bg-cyan-700 hover:bg-cyan-600 text-white">Import MD</button>
-        <button onClick={handleSaveSkill} className="px-3 py-1 text-xs rounded bg-purple-700 hover:bg-purple-600 text-white">Save as Skill</button>
+        <button onClick={handleLoad} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] text-[--color-text-secondary] font-medium tracking-wide transition-colors">Load</button>
+        <button onClick={handleImportMd} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] text-[--color-text-secondary] font-medium tracking-wide transition-colors">Import MD</button>
+        <button onClick={handleSaveSkill} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] text-[--color-text-secondary] font-medium tracking-wide transition-colors">Save as Skill</button>
         <div className="flex-1" />
-        <button onClick={clearWorkflow} className="px-3 py-1 text-xs rounded bg-red-900 hover:bg-red-800 text-red-300">Clear</button>
+        <button onClick={clearWorkflow} className="px-2.5 py-1 text-[10px] rounded-sm bg-transparent hover:bg-[--color-node-orchestrator]/10 text-[--color-text-muted] hover:text-[--color-node-orchestrator] font-medium tracking-wide transition-colors">Clear</button>
       </div>
       {showLoad && (
-        <div className="absolute inset-0 bg-black/50 z-50 flex items-center justify-center" onClick={() => setShowLoad(false)}>
-          <div className="bg-gray-900 border border-gray-700 rounded-lg p-6 w-96 max-h-96 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-white font-medium mb-4">Load Workflow</h3>
+        <div className="absolute inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm" onClick={() => setShowLoad(false)}>
+          <div className="bg-[--color-surface-raised] border border-[--color-border] rounded-sm p-5 w-80 max-h-80 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-xs font-semibold text-[--color-text-primary] mb-3 uppercase tracking-wider">Load Workflow</h3>
             {workflows.length === 0 ? (
-              <p className="text-gray-500 text-sm">No saved workflows</p>
+              <p className="text-[--color-text-muted] text-xs">No saved workflows</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {workflows.map((wf) => (
-                  <button key={wf.id} onClick={() => handleSelect(wf)} className="text-left px-3 py-2 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm">
-                    {wf.name} <span className="text-gray-600 text-xs ml-2">{new Date(wf.updatedAt).toLocaleDateString()}</span>
+                  <button key={wf.id} onClick={() => handleSelect(wf)} className="text-left px-3 py-2 border border-[--color-border] rounded-sm bg-[--color-surface] hover:bg-[--color-surface-overlay] text-[--color-text-secondary] text-xs transition-colors">
+                    {wf.name} <span className="text-[--color-text-muted] text-[10px] ml-2">{new Date(wf.updatedAt).toLocaleDateString()}</span>
                   </button>
                 ))}
               </div>

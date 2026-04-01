@@ -1,6 +1,36 @@
 @import "tailwindcss";
 
-/* Override React Flow built-in node styles for 'output' type */
+@theme {
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --color-surface: #0c0c0e;
+  --color-surface-raised: #141416;
+  --color-surface-overlay: #1a1a1e;
+  --color-border: #2a2a2e;
+  --color-border-subtle: #1e1e22;
+  --color-text-primary: #e8e6e3;
+  --color-text-secondary: #8a8a8e;
+  --color-text-muted: #555558;
+  --color-accent: #4a9eff;
+
+  --color-node-orchestrator: #e8364e;
+  --color-node-role: #d4912a;
+  --color-node-context: #2a9dba;
+  --color-node-step: #3aa656;
+  --color-node-decision: #c4a520;
+  --color-node-output: #8a5ec4;
+  --color-node-note: #555558;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Override React Flow built-in node styles */
 .react-flow__node-output {
   --xy-node-background-color: transparent !important;
   --xy-node-background-color-default: transparent !important;
@@ -18,3 +48,9 @@
   box-shadow: none !important;
   width: auto !important;
 }
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-text-muted); }
