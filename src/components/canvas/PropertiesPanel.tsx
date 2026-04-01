@@ -69,6 +69,7 @@ export function PropertiesPanel() {
             <PropertyField label="Action" value={p.action} onChange={(v) => updateProp('action', v)} />
             <PropertyField label="Details" value={p.details} onChange={(v) => updateProp('details', v)} />
             <PropertyField label="Perspective" value={p.perspective} onChange={(v) => updateProp('perspective', v)} />
+            <PropertyField label="Expected Output" value={p.expectedOutput} onChange={(v) => updateProp('expectedOutput', v)} />
           </>
         )
       }

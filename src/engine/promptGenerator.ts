@@ -136,52 +136,50 @@ function buildOrchestratorPrompt(
   roleFlow: Map<string, RoleFlowInfo>
 ): GeneratedPrompt {
   const orchProps = orchestratorNode.properties as OrchestratorProperties
-  const lines: string[] = ['## Mission', '']
-  if (orchProps.mission) lines.push(orchProps.mission)
-  if (orchProps.goal) lines.push(`**Goal:** ${orchProps.goal}`)
+  const L: string[] = []
+
+  L.push('<mission>')
+  if (orchProps.mission) L.push(orchProps.mission)
+  if (orchProps.goal) L.push(`Goal: ${orchProps.goal}`)
+  L.push('</mission>')
 
   if (roleNodes.length > 0) {
-    lines.push('')
-    lines.push('## Team')
-    lines.push('')
+    L.push('')
+    L.push('<team>')
     roleNodes.forEach((role, i) => {
       const rp = role.properties as RoleProperties
       const desc = rp.persona || rp.expertise || 'Team member'
-      lines.push(`${i + 1}. **${role.title}** — ${desc}`)
+      L.push(`  <agent id="${i + 1}" name="${role.title}">${desc}</agent>`)
     })
+    L.push('</team>')
 
-    // Execution flow diagram
-    lines.push('')
-    lines.push('## Execution Flow')
-    lines.push('')
-    lines.push('```')
-    lines.push(buildFlowDiagram(roleNodes, roleFlow))
-    lines.push('```')
+    L.push('')
+    L.push('<execution_flow>')
+    L.push(buildFlowDiagram(roleNodes, roleFlow))
+    L.push('</execution_flow>')
 
-    // Handoff protocol
     const handoffs = buildHandoffProtocol(roleNodes, roleFlow)
     if (handoffs.length > 0) {
-      lines.push('')
-      lines.push('## Handoff Protocol')
-      lines.push('')
-      for (const h of handoffs) {
-        lines.push(h)
-      }
+      L.push('')
+      L.push('<handoff_protocol>')
+      for (const h of handoffs) L.push(h)
+      L.push('</handoff_protocol>')
     }
 
-    lines.push('')
-    lines.push('## Execution Rules')
-    lines.push('')
-    lines.push('- Execute each agent\'s tasks in the flow order defined above.')
-    lines.push('- Each agent receives the previous agent\'s output as additional context.')
-    lines.push('- Parallel branches may execute concurrently; merge points wait for all inputs.')
+    L.push('')
+    L.push('<rules>')
+    L.push('- Execute agents in the flow order above.')
+    L.push('- Each agent receives the previous agent\'s output as input context.')
+    L.push('- Parallel branches execute concurrently; merge points wait for all inputs.')
+    L.push('- Do not skip agents or reorder unless explicitly instructed.')
+    L.push('</rules>')
   }
 
   return {
     id: orchestratorNode.id,
     label: orchestratorNode.title || 'Orchestrator',
     type: 'orchestrator',
-    content: lines.join('\n').trimEnd(),
+    content: L.join('\n').trimEnd(),
   }
 }
 
@@ -269,115 +267,123 @@ function buildRolePrompt(
 ): GeneratedPrompt {
   const roleProps = role.properties as RoleProperties
   const flow = roleFlow.get(role.id)!
-  const lines: string[] = []
+  const L: string[] = []
 
-  // Role section
-  lines.push('## Role')
-  lines.push('')
-  if (roleProps.persona) lines.push(`**Persona:** ${roleProps.persona}`)
-  if (roleProps.expertise) lines.push(`**Expertise:** ${roleProps.expertise}`)
-  if (roleProps.constraints) lines.push(`**Constraints:** ${roleProps.constraints}`)
+  // System: Role definition
+  L.push('<system>')
+  if (roleProps.persona) L.push(`You are ${roleProps.persona}.`)
+  if (roleProps.expertise) L.push(`Expertise: ${roleProps.expertise}`)
+  if (roleProps.constraints) L.push(`Constraints: ${roleProps.constraints}`)
+  L.push('</system>')
 
   // Input dependencies from upstream roles
   if (flow.upstreamRoles.length > 0) {
-    lines.push('')
-    lines.push('## Input Dependencies')
-    lines.push('')
+    L.push('')
+    L.push('<input_dependencies>')
     for (const upstream of flow.upstreamRoles) {
-      lines.push(`- **From ${upstream.title}:** Review and incorporate ${upstream.title}'s output into your analysis.`)
+      L.push(`  <upstream_output from="${upstream.title}">`)
+      L.push(`    {{Paste ${upstream.title}'s output here}}`)
+      L.push(`  </upstream_output>`)
     }
+    L.push('</input_dependencies>')
   }
 
   // Context section
   const contexts = scopedNodes.filter((n) => n.type === 'context')
   if (contexts.length > 0) {
-    lines.push('')
-    lines.push('## Context')
-    lines.push('')
+    L.push('')
+    L.push('<context>')
     for (const ctx of contexts) {
       const cp = ctx.properties as ContextProperties
-      if (ctx.title && ctx.title !== 'Context') lines.push(`### ${ctx.title}`)
-      if (cp.data) lines.push(cp.data)
-      if (cp.source) lines.push(`*Source: ${cp.source}*`)
-      if (cp.description) lines.push(cp.description)
-      lines.push('')
+      const srcAttr = cp.source ? ` source="${cp.source}"` : ''
+      L.push(`  <input name="${ctx.title || 'Data'}"${srcAttr}>`)
+      if (cp.data) L.push(`    ${cp.data}`)
+      if (cp.description) L.push(`    ${cp.description}`)
+      L.push(`  </input>`)
     }
+    L.push('</context>')
   }
 
-  // Instructions with dependency chain
+  // Task with steps
   const steps = scopedNodes.filter((n) => n.type === 'step')
+  const decisions = scopedNodes.filter((n) => n.type === 'decision')
+  const outputs = scopedNodes.filter((n) => n.type === 'output')
+
+  L.push('')
+  L.push('<task>')
+
   if (steps.length > 0) {
-    lines.push('')
-    lines.push('## Instructions')
-    lines.push('')
-
-    // Flow summary for steps
-    if (steps.length > 1) {
-      lines.push(`> **Flow:** ${steps.map((s) => s.title).join(' → ')}`)
-      lines.push('')
-    }
-
+    L.push('  <steps>')
     steps.forEach((step, i) => {
       const sp = step.properties as StepProperties
-      const perspective = sp.perspective ? ` [${sp.perspective}]` : ''
+      const perspAttr = sp.perspective ? ` perspective="${sp.perspective}"` : ''
 
-      // Find predecessors within this role's scope
+      // Find predecessors
       const preds = (reverseAdj.get(step.id) ?? [])
         .map((pid) => nodeMap.get(pid))
         .filter((n): n is WorkflowNode => !!n && n.type === 'step' && scopedNodes.some((s) => s.id === n.id))
+      const depAttr = preds.length > 0 ? ` depends_on="${preds.map((p) => p.title).join(', ')}"` : ''
 
-      const depLabel = preds.length > 0
-        ? ` ← uses output from: ${preds.map((p) => p.title).join(', ')}`
-        : ''
-
-      lines.push(`${i + 1}. **${step.title}**${perspective}${depLabel}`)
-      if (sp.action) lines.push(`   ${sp.action}`)
-      if (sp.details) lines.push(`   ${sp.details}`)
-      lines.push('')
+      L.push(`    <step id="${i + 1}" name="${step.title}"${perspAttr}${depAttr}>`)
+      if (sp.action) L.push(`      <action>${sp.action}</action>`)
+      if (sp.details) L.push(`      <details>${sp.details}</details>`)
+      if (preds.length > 0) L.push(`      <input>Step ${preds.map((_, j) => steps.indexOf(preds[j]) + 1).join(', ')} output</input>`)
+      if (sp.expectedOutput) L.push(`      <expected_output>${sp.expectedOutput}</expected_output>`)
+      L.push(`    </step>`)
     })
+    L.push('  </steps>')
   }
 
-  // Decision section with flow context
-  const decisions = scopedNodes.filter((n) => n.type === 'decision')
   if (decisions.length > 0) {
-    lines.push('')
-    lines.push('## Conditional Logic')
-    lines.push('')
+    L.push('')
+    L.push('  <conditions>')
     for (const dec of decisions) {
       const dp = dec.properties as DecisionProperties
-      lines.push(`### ${dec.title}`)
-      lines.push(`- **If** ${dp.condition}: ${dp.trueBranch}`)
-      lines.push(`- **Else:** ${dp.falseBranch}`)
-      lines.push('')
+      L.push(`    <decision name="${dec.title}">`)
+      L.push(`      <if condition="${dp.condition}">${dp.trueBranch}</if>`)
+      L.push(`      <else>${dp.falseBranch}</else>`)
+      L.push(`    </decision>`)
     }
+    L.push('  </conditions>')
   }
 
-  // Output section with delivery info
-  const outputs = scopedNodes.filter((n) => n.type === 'output')
   if (outputs.length > 0) {
-    lines.push('')
-    lines.push('## Output Requirements')
-    lines.push('')
+    L.push('')
+    L.push('  <output_format>')
     for (const out of outputs) {
       const op = out.properties as OutputProperties
-      if (op.format) lines.push(`- **Format:** ${op.format}`)
-      if (op.tone) lines.push(`- **Tone:** ${op.tone}`)
-      if (op.length) lines.push(`- **Length:** ${op.length}`)
-      lines.push('')
+      if (op.format) L.push(`    <format>${op.format}</format>`)
+      if (op.tone) L.push(`    <tone>${op.tone}</tone>`)
+      if (op.length) L.push(`    <length>${op.length}</length>`)
     }
+    L.push('  </output_format>')
   }
 
-  // Delivery target
-  if (flow.downstreamRoles.length > 0) {
-    lines.push('')
-    lines.push(`> **Deliver to:** ${flow.downstreamRoles.map((d) => d.title).join(', ')} (next in pipeline)`)
+  // Success criteria derived from expected outputs
+  const criteria = steps
+    .map((s) => (s.properties as StepProperties).expectedOutput)
+    .filter(Boolean)
+  if (criteria.length > 0) {
+    L.push('')
+    L.push('  <success_criteria>')
+    for (const c of criteria) {
+      L.push(`    <criterion>${c}</criterion>`)
+    }
+    L.push('  </success_criteria>')
   }
+
+  if (flow.downstreamRoles.length > 0) {
+    L.push('')
+    L.push(`  <deliver_to>${flow.downstreamRoles.map((d) => d.title).join(', ')}</deliver_to>`)
+  }
+
+  L.push('</task>')
 
   return {
     id: role.id,
     label: role.title || 'Role',
     type: 'role',
-    content: lines.join('\n').trimEnd(),
+    content: L.join('\n').trimEnd(),
   }
 }
 
@@ -392,69 +398,67 @@ function buildFallbackPrompt(
   const sortedNodes = sorted.map((id) => nodeMap.get(id)!).filter((n) => n && n.type !== 'orchestrator')
   if (sortedNodes.length === 0) return null
 
-  const lines: string[] = []
+  const L: string[] = []
 
   const contexts = sortedNodes.filter((n) => n.type === 'context')
   if (contexts.length > 0) {
-    lines.push('## Context')
-    lines.push('')
+    L.push('<context>')
     for (const ctx of contexts) {
       const cp = ctx.properties as ContextProperties
-      if (ctx.title && ctx.title !== 'Context') lines.push(`### ${ctx.title}`)
-      if (cp.data) lines.push(cp.data)
-      if (cp.source) lines.push(`*Source: ${cp.source}*`)
-      if (cp.description) lines.push(cp.description)
-      lines.push('')
+      const srcAttr = cp.source ? ` source="${cp.source}"` : ''
+      L.push(`  <input name="${ctx.title || 'Data'}"${srcAttr}>`)
+      if (cp.data) L.push(`    ${cp.data}`)
+      if (cp.description) L.push(`    ${cp.description}`)
+      L.push(`  </input>`)
     }
+    L.push('</context>')
+    L.push('')
   }
 
   const steps = sortedNodes.filter((n) => n.type === 'step')
   if (steps.length > 0) {
-    lines.push('## Instructions')
-    lines.push('')
-
-    if (steps.length > 1) {
-      lines.push(`> **Flow:** ${steps.map((s) => s.title).join(' → ')}`)
-      lines.push('')
-    }
-
+    L.push('<task>')
+    L.push('  <steps>')
     steps.forEach((step, i) => {
       const sp = step.properties as StepProperties
-      const perspective = sp.perspective ? ` [${sp.perspective}]` : ''
+      const perspAttr = sp.perspective ? ` perspective="${sp.perspective}"` : ''
       const preds = (reverseAdj.get(step.id) ?? [])
         .map((pid) => nodeMap.get(pid))
         .filter((n): n is WorkflowNode => !!n && n.type === 'step')
+      const depAttr = preds.length > 0 ? ` depends_on="${preds.map((p) => p.title).join(', ')}"` : ''
 
-      const depLabel = preds.length > 0
-        ? ` ← uses output from: ${preds.map((p) => p.title).join(', ')}`
-        : ''
-
-      lines.push(`${i + 1}. **${step.title}**${perspective}${depLabel}`)
-      if (sp.action) lines.push(`   ${sp.action}`)
-      if (sp.details) lines.push(`   ${sp.details}`)
-      lines.push('')
+      L.push(`    <step id="${i + 1}" name="${step.title}"${perspAttr}${depAttr}>`)
+      if (sp.action) L.push(`      <action>${sp.action}</action>`)
+      if (sp.details) L.push(`      <details>${sp.details}</details>`)
+      if (sp.expectedOutput) L.push(`      <expected_output>${sp.expectedOutput}</expected_output>`)
+      L.push(`    </step>`)
     })
+    L.push('  </steps>')
   }
 
   const outputs = sortedNodes.filter((n) => n.type === 'output')
   if (outputs.length > 0) {
-    lines.push('## Output Requirements')
-    lines.push('')
+    L.push('')
+    L.push('  <output_format>')
     for (const out of outputs) {
       const op = out.properties as OutputProperties
-      if (op.format) lines.push(`- **Format:** ${op.format}`)
-      if (op.tone) lines.push(`- **Tone:** ${op.tone}`)
-      if (op.length) lines.push(`- **Length:** ${op.length}`)
-      lines.push('')
+      if (op.format) L.push(`    <format>${op.format}</format>`)
+      if (op.tone) L.push(`    <tone>${op.tone}</tone>`)
+      if (op.length) L.push(`    <length>${op.length}</length>`)
     }
+    L.push('  </output_format>')
   }
 
-  if (lines.length === 0) return null
+  if (steps.length > 0) {
+    L.push('</task>')
+  }
+
+  if (L.length === 0) return null
   return {
     id: 'general',
     label: 'General',
     type: 'role',
-    content: lines.join('\n').trimEnd(),
+    content: L.join('\n').trimEnd(),
   }
 }
 

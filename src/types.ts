@@ -21,6 +21,7 @@ export interface StepProperties {
   action: string
   details: string
   perspective: string
+  expectedOutput: string
 }
 
 export interface DecisionProperties {
@@ -92,7 +93,7 @@ export function createDefaultProperties(type: NodeType): NodeProperties {
     case 'context':
       return { data: '', source: '', description: '' }
     case 'step':
-      return { action: '', details: '', perspective: '' }
+      return { action: '', details: '', perspective: '', expectedOutput: '' }
     case 'decision':
       return { condition: '', trueBranch: '', falseBranch: '' }
     case 'output':

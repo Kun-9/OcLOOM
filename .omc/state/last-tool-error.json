@@ -1,0 +1,7 @@
+{
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"npm run build 2>&1\",\"timeout\":120000,\"description\":\"Production build\"}",
+  "error": "Exit code 2\n\n> promptflow@0.0.0 build\n> tsc -b && vite build\n\nsrc/components/canvas/Canvas.tsx(146,9): error TS2322: Type '(connection: Connection) => boolean' is not assignable to type 'IsValidConnection<Edge>'.\n  Types of parameters 'connection' and 'edge' are incompatible.\n    Type 'Edge | Connection' is not assignable to type 'Connection'.\n      Type 'Edge' is not assignable to type 'Connection'.\n        Types of property 'sourceHandle' are incompatible.\n          Type 'string | null | undef...",
+  "timestamp": "2026-04-01T06:51:55.903Z",
+  "retry_count": 1
+}
