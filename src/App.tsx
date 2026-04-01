@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom'
+import { CanvasPage } from './pages/CanvasPage'
 
 function App() {
   return (
@@ -18,7 +19,7 @@ function App() {
         </nav>
         <main className="flex-1 overflow-hidden">
           <Routes>
-            <Route path="/" element={<div className="p-6">Canvas</div>} />
+            <Route path="/" element={<CanvasPage />} />
             <Route path="/skills" element={<div className="p-6">Skills</div>} />
             <Route path="/settings" element={<div className="p-6">Settings</div>} />
           </Routes>
