@@ -39,18 +39,28 @@ function Toolbar() {
     setShowLoad(false)
   }
 
-  const handleImportMd = () => {
+  const handleExport = () => {
+    const data = { name: workflowName, nodes, edges, exportedAt: new Date().toISOString() }
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${workflowName.toLowerCase().replace(/\s+/g, '-') || 'workflow'}.ocloom.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const handleImport = () => {
     const input = document.createElement('input')
     input.type = 'file'
-    input.accept = '.md,.txt'
+    input.accept = '.json'
     input.onchange = async (e) => {
       const file = (e.target as HTMLInputElement).files?.[0]
       if (!file) return
       const text = await file.text()
-      const { parseMarkdownToWorkflow } = await import('../engine/markdownParser')
-      const { nodes: parsedNodes, edges: parsedEdges } = parseMarkdownToWorkflow(text)
-      if (parsedNodes.length > 0) {
-        loadWorkflow(parsedNodes, parsedEdges, file.name.replace(/\.(md|txt)$/, ''))
+      const data = JSON.parse(text)
+      if (data.nodes && data.edges) {
+        loadWorkflow(data.nodes, data.edges, data.name || file.name.replace(/\.ocloom\.json$|\.json$/, ''))
       }
     }
     input.click()
@@ -84,7 +94,8 @@ function Toolbar() {
           {saving ? 'Saving...' : 'Save'}
         </button>
         <button onClick={handleLoad} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] text-[--color-text-secondary] font-medium tracking-wide transition-colors">Load</button>
-        <button onClick={handleImportMd} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] text-[--color-text-secondary] font-medium tracking-wide transition-colors">Import MD</button>
+        <button onClick={handleExport} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] text-[--color-text-secondary] font-medium tracking-wide transition-colors">Export</button>
+        <button onClick={handleImport} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] text-[--color-text-secondary] font-medium tracking-wide transition-colors">Import</button>
         <button onClick={handleSaveSkill} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] text-[--color-text-secondary] font-medium tracking-wide transition-colors">Save as Skill</button>
         <div className="flex-1" />
         <button onClick={clearWorkflow} className="px-2.5 py-1 text-[10px] rounded-sm bg-transparent hover:bg-[--color-node-orchestrator]/10 text-[--color-text-muted] hover:text-[--color-node-orchestrator] font-medium tracking-wide transition-colors">Clear</button>

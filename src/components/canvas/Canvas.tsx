@@ -158,11 +158,14 @@ function CanvasInner() {
     if (pendingNodeType) setGhostPos({ x: e.clientX, y: e.clientY })
   }, [pendingNodeType])
 
+  const GHOST_OFFSET_X = 75
+  const GHOST_OFFSET_Y = 20
+
   const onCanvasClick = useCallback((e: React.MouseEvent) => {
     if (!pendingNodeType) return
     const position = screenToFlowPosition({
-      x: e.clientX - 80,
-      y: e.clientY - 30,
+      x: e.clientX - GHOST_OFFSET_X,
+      y: e.clientY - GHOST_OFFSET_Y,
     })
     useWorkflowStore.getState().addNode(pendingNodeType, position)
     setPendingNodeType(null)
@@ -193,7 +196,7 @@ function CanvasInner() {
         return (
           <div
             className={`fixed pointer-events-none z-50 opacity-50 border border-[--color-border] border-l-2 ${cfg.border} rounded-sm px-3 py-2.5 min-w-[150px]`}
-            style={{ left: ghostPos.x - 75, top: ghostPos.y - 20, background: cfg.bg }}
+            style={{ left: ghostPos.x - GHOST_OFFSET_X, top: ghostPos.y - GHOST_OFFSET_Y, background: cfg.bg }}
           >
             <div className="flex items-center gap-2 mb-0.5">
               <span className={`text-[9px] font-mono font-semibold tracking-wider ${cfg.text}`}>{cfg.tag}</span>
