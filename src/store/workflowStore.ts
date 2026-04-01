@@ -30,19 +30,25 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
   workflowName: 'Untitled',
 
   addNode: (type, position) =>
-    set((state) => ({
-      nodes: [
-        ...state.nodes,
-        {
-          id: `node-${++nodeCounter}`,
-          type,
-          title: type.charAt(0).toUpperCase() + type.slice(1),
-          description: '',
-          properties: createDefaultProperties(type),
-          position,
-        },
-      ],
-    })),
+    set((state) => {
+      // Enforce single Role node per workflow
+      if (type === 'role' && state.nodes.some((n) => n.type === 'role')) {
+        return state // Don't add another role node
+      }
+      return {
+        nodes: [
+          ...state.nodes,
+          {
+            id: `node-${++nodeCounter}`,
+            type,
+            title: type === 'role' ? 'Orchestrator' : type.charAt(0).toUpperCase() + type.slice(1),
+            description: '',
+            properties: createDefaultProperties(type),
+            position,
+          },
+        ],
+      }
+    }),
 
   removeNode: (id) =>
     set((state) => ({

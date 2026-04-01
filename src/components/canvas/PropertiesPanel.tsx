@@ -1,5 +1,5 @@
 import { useWorkflowStore } from '../../store/workflowStore'
-import type { InputProperties, ProcessProperties, DecisionProperties, OutputProperties, NoteProperties, NodeProperties } from '../../types'
+import type { RoleProperties, ContextProperties, StepProperties, DecisionProperties, OutputProperties, NoteProperties, NodeProperties } from '../../types'
 
 function PropertyField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
@@ -33,23 +33,33 @@ export function PropertiesPanel() {
 
   const renderFields = () => {
     switch (node.type) {
-      case 'input': {
-        const p = node.properties as InputProperties
+      case 'role': {
+        const p = node.properties as RoleProperties
         return (
           <>
-            <PropertyField label="Role" value={p.role} onChange={(v) => updateProp('role', v)} />
-            <PropertyField label="Context" value={p.context} onChange={(v) => updateProp('context', v)} />
+            <PropertyField label="Persona" value={p.persona} onChange={(v) => updateProp('persona', v)} />
+            <PropertyField label="Expertise" value={p.expertise} onChange={(v) => updateProp('expertise', v)} />
             <PropertyField label="Constraints" value={p.constraints} onChange={(v) => updateProp('constraints', v)} />
           </>
         )
       }
-      case 'process': {
-        const p = node.properties as ProcessProperties
+      case 'context': {
+        const p = node.properties as ContextProperties
+        return (
+          <>
+            <PropertyField label="Data" value={p.data} onChange={(v) => updateProp('data', v)} />
+            <PropertyField label="Source" value={p.source} onChange={(v) => updateProp('source', v)} />
+            <PropertyField label="Description" value={p.description} onChange={(v) => updateProp('description', v)} />
+          </>
+        )
+      }
+      case 'step': {
+        const p = node.properties as StepProperties
         return (
           <>
             <PropertyField label="Action" value={p.action} onChange={(v) => updateProp('action', v)} />
             <PropertyField label="Details" value={p.details} onChange={(v) => updateProp('details', v)} />
-            <PropertyField label="Examples" value={p.examples} onChange={(v) => updateProp('examples', v)} />
+            <PropertyField label="Perspective" value={p.perspective} onChange={(v) => updateProp('perspective', v)} />
           </>
         )
       }
@@ -81,8 +91,8 @@ export function PropertiesPanel() {
   }
 
   const typeColors: Record<string, string> = {
-    input: 'text-blue-400', process: 'text-green-400', decision: 'text-yellow-400',
-    output: 'text-purple-400', note: 'text-gray-400',
+    role: 'text-amber-400', context: 'text-cyan-400', step: 'text-green-400',
+    decision: 'text-yellow-400', output: 'text-purple-400', note: 'text-gray-400',
   }
 
   return (

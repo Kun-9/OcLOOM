@@ -13,17 +13,32 @@ describe('workflowStore', () => {
 
   it('adds a node', () => {
     const { addNode } = useWorkflowStore.getState()
-    addNode('input', { x: 100, y: 200 })
+    addNode('role', { x: 100, y: 200 })
     const { nodes } = useWorkflowStore.getState()
     expect(nodes).toHaveLength(1)
-    expect(nodes[0].type).toBe('input')
+    expect(nodes[0].type).toBe('role')
     expect(nodes[0].position).toEqual({ x: 100, y: 200 })
+  })
+
+  it('role node gets title Orchestrator', () => {
+    const { addNode } = useWorkflowStore.getState()
+    addNode('role', { x: 0, y: 0 })
+    const { nodes } = useWorkflowStore.getState()
+    expect(nodes[0].title).toBe('Orchestrator')
+  })
+
+  it('enforces single role node per workflow', () => {
+    const { addNode } = useWorkflowStore.getState()
+    addNode('role', { x: 0, y: 0 })
+    addNode('role', { x: 100, y: 0 })
+    const { nodes } = useWorkflowStore.getState()
+    expect(nodes.filter((n) => n.type === 'role')).toHaveLength(1)
   })
 
   it('removes a node and its connected edges', () => {
     const { addNode } = useWorkflowStore.getState()
-    addNode('input', { x: 0, y: 0 })
-    addNode('process', { x: 100, y: 0 })
+    addNode('role', { x: 0, y: 0 })
+    addNode('step', { x: 100, y: 0 })
     const { nodes, addEdge } = useWorkflowStore.getState()
     addEdge(nodes[0].id, nodes[1].id)
 
@@ -37,17 +52,17 @@ describe('workflowStore', () => {
 
   it('updates node properties', () => {
     const { addNode } = useWorkflowStore.getState()
-    addNode('input', { x: 0, y: 0 })
+    addNode('role', { x: 0, y: 0 })
     const { nodes, updateNodeProperties } = useWorkflowStore.getState()
-    updateNodeProperties(nodes[0].id, { role: 'Tester', context: '', constraints: '' })
+    updateNodeProperties(nodes[0].id, { persona: 'Tester', expertise: '', constraints: '' })
     const updated = useWorkflowStore.getState().nodes[0]
-    expect((updated.properties as any).role).toBe('Tester')
+    expect((updated.properties as any).persona).toBe('Tester')
   })
 
   it('adds and removes edges', () => {
     const { addNode } = useWorkflowStore.getState()
-    addNode('input', { x: 0, y: 0 })
-    addNode('process', { x: 100, y: 0 })
+    addNode('role', { x: 0, y: 0 })
+    addNode('step', { x: 100, y: 0 })
     const { nodes, addEdge } = useWorkflowStore.getState()
     addEdge(nodes[0].id, nodes[1].id)
 
@@ -60,7 +75,7 @@ describe('workflowStore', () => {
 
   it('selects and deselects nodes', () => {
     const { addNode } = useWorkflowStore.getState()
-    addNode('input', { x: 0, y: 0 })
+    addNode('role', { x: 0, y: 0 })
     const { nodes, selectNode } = useWorkflowStore.getState()
     selectNode(nodes[0].id)
     expect(useWorkflowStore.getState().selectedNodeId).toBe(nodes[0].id)
@@ -71,8 +86,8 @@ describe('workflowStore', () => {
 
   it('clears all nodes and edges', () => {
     const { addNode } = useWorkflowStore.getState()
-    addNode('input', { x: 0, y: 0 })
-    addNode('process', { x: 100, y: 0 })
+    addNode('role', { x: 0, y: 0 })
+    addNode('step', { x: 100, y: 0 })
 
     useWorkflowStore.getState().clearWorkflow()
     const state = useWorkflowStore.getState()

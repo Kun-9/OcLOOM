@@ -1,4 +1,4 @@
-import type { WorkflowNode, WorkflowEdge, InputProperties, ProcessProperties, DecisionProperties, OutputProperties } from '../types'
+import type { WorkflowNode, WorkflowEdge, RoleProperties, ContextProperties, StepProperties, DecisionProperties, OutputProperties } from '../types'
 import { topologicalSort } from './topologicalSort'
 
 export function generatePrompt(nodes: WorkflowNode[], edges: WorkflowEdge[]): string {
@@ -20,41 +20,69 @@ export function generatePrompt(nodes: WorkflowNode[], edges: WorkflowEdge[]): st
 
   const sections: string[] = []
 
-  const inputNodes = sortedNodes.filter((n) => n.type === 'input')
-  if (inputNodes.length > 0) sections.push(buildInputSection(inputNodes))
+  // Role section (single orchestrator)
+  const roleNodes = sortedNodes.filter((n) => n.type === 'role')
+  if (roleNodes.length > 0) {
+    sections.push(buildRoleSection(roleNodes[0]))
+  }
 
-  const processNodes = sortedNodes.filter((n) => n.type === 'process')
-  if (processNodes.length > 0) sections.push(buildProcessSection(processNodes))
+  // Context section
+  const contextNodes = sortedNodes.filter((n) => n.type === 'context')
+  if (contextNodes.length > 0) {
+    sections.push(buildContextSection(contextNodes))
+  }
 
+  // Instructions from steps
+  const stepNodes = sortedNodes.filter((n) => n.type === 'step')
+  if (stepNodes.length > 0) {
+    sections.push(buildStepSection(stepNodes))
+  }
+
+  // Conditional logic
   const decisionNodes = sortedNodes.filter((n) => n.type === 'decision')
-  if (decisionNodes.length > 0) sections.push(buildDecisionSection(decisionNodes))
+  if (decisionNodes.length > 0) {
+    sections.push(buildDecisionSection(decisionNodes))
+  }
 
+  // Output requirements
   const outputNodes = sortedNodes.filter((n) => n.type === 'output')
-  if (outputNodes.length > 0) sections.push(buildOutputSection(outputNodes))
+  if (outputNodes.length > 0) {
+    sections.push(buildOutputSection(outputNodes))
+  }
 
   return sections.join('\n\n')
 }
 
-function buildInputSection(nodes: WorkflowNode[]): string {
-  const lines = ['## Role & Context', '']
+function buildRoleSection(node: WorkflowNode): string {
+  const props = node.properties as RoleProperties
+  const lines = ['## Role', '']
+  if (props.persona) lines.push(`**Persona:** ${props.persona}`)
+  if (props.expertise) lines.push(`**Expertise:** ${props.expertise}`)
+  if (props.constraints) lines.push(`**Constraints:** ${props.constraints}`)
+  return lines.join('\n').trimEnd()
+}
+
+function buildContextSection(nodes: WorkflowNode[]): string {
+  const lines = ['## Context', '']
   for (const node of nodes) {
-    const props = node.properties as InputProperties
-    if (props.role) lines.push(`**Role:** ${props.role}`)
-    if (props.context) lines.push(`**Context:** ${props.context}`)
-    if (props.constraints) lines.push(`**Constraints:** ${props.constraints}`)
+    const props = node.properties as ContextProperties
+    if (node.title && node.title !== 'Context') lines.push(`### ${node.title}`)
+    if (props.data) lines.push(props.data)
+    if (props.source) lines.push(`*Source: ${props.source}*`)
+    if (props.description) lines.push(props.description)
     lines.push('')
   }
   return lines.join('\n').trimEnd()
 }
 
-function buildProcessSection(nodes: WorkflowNode[]): string {
+function buildStepSection(nodes: WorkflowNode[]): string {
   const lines = ['## Instructions', '']
   nodes.forEach((node, i) => {
-    const props = node.properties as ProcessProperties
-    lines.push(`${i + 1}. **${node.title}**`)
+    const props = node.properties as StepProperties
+    const perspective = props.perspective ? ` [${props.perspective}]` : ''
+    lines.push(`${i + 1}. **${node.title}**${perspective}`)
     if (props.action) lines.push(`   ${props.action}`)
     if (props.details) lines.push(`   ${props.details}`)
-    if (props.examples) lines.push(`   Example: ${props.examples}`)
     lines.push('')
   })
   return lines.join('\n').trimEnd()

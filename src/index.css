@@ -1,1 +1,20 @@
 @import "tailwindcss";
+
+/* Override React Flow built-in node styles for 'output' type */
+.react-flow__node-output {
+  --xy-node-background-color: transparent !important;
+  --xy-node-background-color-default: transparent !important;
+  --xy-node-border: none !important;
+  --xy-node-border-default: none !important;
+  --xy-node-boxshadow-hover: none !important;
+  --xy-node-boxshadow-hover-default: none !important;
+  --xy-node-boxshadow-selected: none !important;
+  --xy-node-boxshadow-selected-default: none !important;
+  background-color: transparent !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  width: auto !important;
+}

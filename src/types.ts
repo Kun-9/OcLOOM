@@ -1,15 +1,21 @@
-export type NodeType = 'input' | 'process' | 'decision' | 'output' | 'note'
+export type NodeType = 'role' | 'context' | 'step' | 'decision' | 'output' | 'note'
 
-export interface InputProperties {
-  role: string
-  context: string
+export interface RoleProperties {
+  persona: string
+  expertise: string
   constraints: string
 }
 
-export interface ProcessProperties {
+export interface ContextProperties {
+  data: string
+  source: string
+  description: string
+}
+
+export interface StepProperties {
   action: string
   details: string
-  examples: string
+  perspective: string
 }
 
 export interface DecisionProperties {
@@ -29,8 +35,9 @@ export interface NoteProperties {
 }
 
 export type NodeProperties =
-  | InputProperties
-  | ProcessProperties
+  | RoleProperties
+  | ContextProperties
+  | StepProperties
   | DecisionProperties
   | OutputProperties
   | NoteProperties
@@ -72,10 +79,12 @@ export interface Skill {
 
 export function createDefaultProperties(type: NodeType): NodeProperties {
   switch (type) {
-    case 'input':
-      return { role: '', context: '', constraints: '' }
-    case 'process':
-      return { action: '', details: '', examples: '' }
+    case 'role':
+      return { persona: '', expertise: '', constraints: '' }
+    case 'context':
+      return { data: '', source: '', description: '' }
+    case 'step':
+      return { action: '', details: '', perspective: '' }
     case 'decision':
       return { condition: '', trueBranch: '', falseBranch: '' }
     case 'output':

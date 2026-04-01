@@ -1,8 +1,9 @@
 import type { NodeType } from '../../types'
 
 const nodeOptions: { type: NodeType; label: string; color: string; icon: string }[] = [
-  { type: 'input', label: 'Input', color: 'border-blue-500 text-blue-400', icon: 'IN' },
-  { type: 'process', label: 'Process', color: 'border-green-500 text-green-400', icon: 'PROC' },
+  { type: 'role', label: 'Role', color: 'border-amber-500 text-amber-400', icon: 'ROLE' },
+  { type: 'context', label: 'Context', color: 'border-cyan-500 text-cyan-400', icon: 'CTX' },
+  { type: 'step', label: 'Step', color: 'border-green-500 text-green-400', icon: 'STEP' },
   { type: 'decision', label: 'Decision', color: 'border-yellow-500 text-yellow-400', icon: 'IF' },
   { type: 'output', label: 'Output', color: 'border-purple-500 text-purple-400', icon: 'OUT' },
   { type: 'note', label: 'Note', color: 'border-gray-500 text-gray-400', icon: 'NOTE' },

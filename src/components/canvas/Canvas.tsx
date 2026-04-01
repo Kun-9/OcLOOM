@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef } from 'react'
 import {
   ReactFlow,
+  ReactFlowProvider,
   Background,
   Controls,
   MiniMap,
   useNodesState,
   useEdgesState,
+  useReactFlow,
   type Connection,
   type Node,
   type Edge,
@@ -13,16 +15,18 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useWorkflowStore } from '../../store/workflowStore'
-import { InputNode } from '../nodes/InputNode'
-import { ProcessNode } from '../nodes/ProcessNode'
+import { RoleNode } from '../nodes/RoleNode'
+import { ContextNode } from '../nodes/ContextNode'
+import { StepNode } from '../nodes/StepNode'
 import { DecisionNode } from '../nodes/DecisionNode'
 import { OutputNode } from '../nodes/OutputNode'
 import { NoteNode } from '../nodes/NoteNode'
 import type { WorkflowNode, NodeType } from '../../types'
 
 const nodeTypes: NodeTypes = {
-  input: InputNode,
-  process: ProcessNode,
+  role: RoleNode,
+  context: ContextNode,
+  step: StepNode,
   decision: DecisionNode,
   output: OutputNode,
   note: NoteNode,
@@ -51,8 +55,9 @@ function toFlowEdges(wfEdges: { id: string; source: string; target: string; labe
   }))
 }
 
-export function Canvas() {
+function CanvasInner() {
   const store = useWorkflowStore()
+  const { screenToFlowPosition } = useReactFlow()
   const [nodes, setNodes, onNodesChange] = useNodesState(toFlowNodes(store.nodes))
   const [edges, setEdges, onEdgesChange] = useEdgesState(toFlowEdges(store.edges))
 
@@ -101,17 +106,17 @@ export function Canvas() {
       const type = event.dataTransfer.getData('application/promptflow-node') as NodeType
       if (!type) return
 
-      const reactFlowBounds = (event.target as HTMLElement).closest('.react-flow')?.getBoundingClientRect()
-      if (!reactFlowBounds) return
+      const nodeWidth = 160
+      const nodeHeight = 60
 
-      const position = {
-        x: event.clientX - reactFlowBounds.left,
-        y: event.clientY - reactFlowBounds.top,
-      }
+      const position = screenToFlowPosition({
+        x: event.clientX - nodeWidth / 2,
+        y: event.clientY - nodeHeight / 2,
+      })
 
       storeRef.current.addNode(type, position)
     },
-    []
+    [screenToFlowPosition]
   )
 
   const onDragOver = useCallback((event: React.DragEvent) => {
@@ -131,7 +136,7 @@ export function Canvas() {
         onNodeClick={onNodeClick}
         onPaneClick={onPaneClick}
         nodeTypes={nodeTypes}
-        fitView
+        defaultViewport={{ x: 0, y: 0, zoom: 1 }}
         className="bg-gray-950"
       >
         <Background color="#374151" gap={20} />
@@ -139,7 +144,7 @@ export function Canvas() {
         <MiniMap
           nodeColor={(n) => {
             const colors: Record<string, string> = {
-              input: '#3b82f6', process: '#22c55e', decision: '#eab308', output: '#a855f7', note: '#6b7280',
+              role: '#f59e0b', context: '#06b6d4', step: '#22c55e', decision: '#eab308', output: '#a855f7', note: '#6b7280',
             }
             return colors[n.type ?? ''] ?? '#6b7280'
           }}
@@ -147,5 +152,13 @@ export function Canvas() {
         />
       </ReactFlow>
     </div>
+  )
+}
+
+export function Canvas() {
+  return (
+    <ReactFlowProvider>
+      <CanvasInner />
+    </ReactFlowProvider>
   )
 }
