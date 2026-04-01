@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { generatePrompt } from '../engine/promptGenerator'
+import { generatePrompts, generatePrompt } from '../engine/promptGenerator'
 import type { WorkflowNode, WorkflowEdge } from '../types'
 
 function makeNode(overrides: Partial<WorkflowNode> & { id: string; type: WorkflowNode['type'] }): WorkflowNode {
@@ -12,165 +12,80 @@ function makeNode(overrides: Partial<WorkflowNode> & { id: string; type: Workflo
   } as WorkflowNode
 }
 
-describe('generatePrompt', () => {
-  it('generates mission section from orchestrator node', () => {
-    const nodes: WorkflowNode[] = [
-      makeNode({
-        id: 'orchestrator', type: 'orchestrator', title: 'Orchestrator',
-        properties: { mission: 'Build a world-class API', goal: 'Launch by Q1' },
-      }),
-    ]
-    const result = generatePrompt(nodes, [])
-    expect(result).toContain('## Mission')
-    expect(result).toContain('Build a world-class API')
-    expect(result).toContain('**Goal:** Launch by Q1')
+describe('generatePrompts', () => {
+  it('returns empty array for no nodes', () => {
+    expect(generatePrompts([], [])).toEqual([])
   })
 
-  it('omits mission section when orchestrator has empty fields', () => {
+  it('generates orchestrator prompt with mission', () => {
     const nodes: WorkflowNode[] = [
       makeNode({
-        id: 'orchestrator', type: 'orchestrator', title: 'Orchestrator',
-        properties: { mission: '', goal: '' },
+        id: 'orch', type: 'orchestrator', title: 'PM',
+        properties: { mission: 'Coordinate code review', goal: 'Find all bugs' },
       }),
     ]
-    const result = generatePrompt(nodes, [])
-    expect(result).not.toContain('## Mission')
+    const result = generatePrompts(nodes, [])
+    expect(result).toHaveLength(1)
+    expect(result[0].type).toBe('orchestrator')
+    expect(result[0].content).toContain('Coordinate code review')
+    expect(result[0].content).toContain('Find all bugs')
   })
 
-  it('generates role-scoped phases', () => {
+  it('generates independent prompts per role with scoped steps', () => {
     const nodes: WorkflowNode[] = [
-      makeNode({ id: '1', type: 'role', title: 'Backend Dev', properties: { persona: 'Senior Dev', expertise: 'TypeScript', constraints: '' } }),
-      makeNode({ id: '2', type: 'step', title: 'Implement API', properties: { action: 'Write endpoints', details: '', perspective: '' } }),
-      makeNode({ id: '3', type: 'role', title: 'Reviewer', properties: { persona: 'Code Reviewer', expertise: 'Best practices', constraints: '' } }),
-      makeNode({ id: '4', type: 'step', title: 'Review Code', properties: { action: 'Check quality', details: '', perspective: '' } }),
+      makeNode({ id: 'orch', type: 'orchestrator', title: 'PM', properties: { mission: 'Review PR', goal: '' } }),
+      makeNode({ id: 'r1', type: 'role', title: 'Security', properties: { persona: 'Security expert', expertise: 'OWASP', constraints: '' } }),
+      makeNode({ id: 's1', type: 'step', title: 'Check vulns', properties: { action: 'Find vulnerabilities', details: '', perspective: '' } }),
+      makeNode({ id: 'r2', type: 'role', title: 'Performance', properties: { persona: 'Perf engineer', expertise: 'Profiling', constraints: '' } }),
+      makeNode({ id: 's2', type: 'step', title: 'Check perf', properties: { action: 'Find bottlenecks', details: '', perspective: '' } }),
     ]
     const edges: WorkflowEdge[] = [
-      { id: 'e1', source: '1', target: '2' },
-      { id: 'e2', source: '2', target: '3' },
-      { id: 'e3', source: '3', target: '4' },
+      { id: 'e1', source: 'orch', target: 'r1' },
+      { id: 'e2', source: 'r1', target: 's1' },
+      { id: 'e3', source: 'orch', target: 'r2' },
+      { id: 'e4', source: 'r2', target: 's2' },
     ]
-    const result = generatePrompt(nodes, edges)
-    expect(result).toContain('## Team Instructions')
-    expect(result).toContain('### Phase 1: Backend Dev')
-    expect(result).toContain('**Persona:** Senior Dev')
-    expect(result).toContain('1. **Implement API**')
-    expect(result).toContain('### Phase 2: Reviewer')
-    expect(result).toContain('1. **Review Code**')
+    const result = generatePrompts(nodes, edges)
+
+    // Should have 3 prompts: orchestrator + 2 roles
+    expect(result).toHaveLength(3)
+
+    const orchPrompt = result.find((p) => p.type === 'orchestrator')!
+    expect(orchPrompt.content).toContain('Review PR')
+    expect(orchPrompt.content).toContain('Security')
+    expect(orchPrompt.content).toContain('Performance')
+
+    const secPrompt = result.find((p) => p.label === 'Security')!
+    expect(secPrompt.content).toContain('Security expert')
+    expect(secPrompt.content).toContain('Find vulnerabilities')
+    expect(secPrompt.content).not.toContain('Find bottlenecks')
+
+    const perfPrompt = result.find((p) => p.label === 'Performance')!
+    expect(perfPrompt.content).toContain('Perf engineer')
+    expect(perfPrompt.content).toContain('Find bottlenecks')
+    expect(perfPrompt.content).not.toContain('Find vulnerabilities')
   })
 
-  it('generates orchestrator mission + role phases together', () => {
+  it('scopes context nodes to their connected role', () => {
     const nodes: WorkflowNode[] = [
-      makeNode({ id: 'orchestrator', type: 'orchestrator', title: 'Orchestrator', properties: { mission: 'Ship the product', goal: 'Q2 launch' } }),
-      makeNode({ id: '1', type: 'role', title: 'Dev', properties: { persona: 'Engineer', expertise: 'React', constraints: '' } }),
-      makeNode({ id: '2', type: 'step', title: 'Build UI', properties: { action: 'Create components', details: '', perspective: '' } }),
+      makeNode({ id: 'orch', type: 'orchestrator', title: 'PM', properties: { mission: '', goal: '' } }),
+      makeNode({ id: 'r1', type: 'role', title: 'Analyst', properties: { persona: 'Data analyst', expertise: '', constraints: '' } }),
+      makeNode({ id: 'c1', type: 'context', title: 'Sales Data', properties: { data: 'Q4 revenue figures', source: 'DB', description: '' } }),
+      makeNode({ id: 's1', type: 'step', title: 'Analyze', properties: { action: 'Analyze trends', details: '', perspective: '' } }),
     ]
     const edges: WorkflowEdge[] = [
-      { id: 'e1', source: 'orchestrator', target: '1' },
-      { id: 'e2', source: '1', target: '2' },
+      { id: 'e1', source: 'orch', target: 'r1' },
+      { id: 'e2', source: 'r1', target: 'c1' },
+      { id: 'e3', source: 'c1', target: 's1' },
     ]
-    const result = generatePrompt(nodes, edges)
-    expect(result).toContain('## Mission')
-    expect(result).toContain('Ship the product')
-    expect(result).toContain('## Team Instructions')
-    expect(result).toContain('### Phase 1: Dev')
-    const missionIdx = result.indexOf('## Mission')
-    const teamIdx = result.indexOf('## Team Instructions')
-    expect(missionIdx).toBeLessThan(teamIdx)
+    const result = generatePrompts(nodes, edges)
+    const analystPrompt = result.find((p) => p.label === 'Analyst')!
+    expect(analystPrompt.content).toContain('Sales Data')
+    expect(analystPrompt.content).toContain('Q4 revenue figures')
+    expect(analystPrompt.content).toContain('Analyze trends')
   })
 
-  it('generates context section from context node', () => {
-    const nodes: WorkflowNode[] = [
-      makeNode({
-        id: '1', type: 'context', title: 'Project Background',
-        properties: { data: 'REST API codebase with 50+ endpoints', source: 'GitHub repo', description: 'Legacy system being modernized' },
-      }),
-    ]
-    const result = generatePrompt(nodes, [])
-    expect(result).toContain('## Context')
-    expect(result).toContain('REST API codebase with 50+ endpoints')
-    expect(result).toContain('GitHub repo')
-    expect(result).toContain('Legacy system being modernized')
-  })
-
-  it('generates unscoped instructions from step nodes not under any role', () => {
-    const nodes: WorkflowNode[] = [
-      makeNode({ id: '1', type: 'step', title: 'Analyze', properties: { action: 'Analyze the code', details: 'Check for bugs', perspective: '' } }),
-      makeNode({ id: '2', type: 'step', title: 'Refactor', properties: { action: 'Refactor the code', details: 'Improve readability', perspective: '' } }),
-    ]
-    const edges: WorkflowEdge[] = [{ id: 'e1', source: '1', target: '2' }]
-    const result = generatePrompt(nodes, edges)
-    expect(result).toContain('## Instructions')
-    expect(result).toContain('1. **Analyze**')
-    expect(result).toContain('2. **Refactor**')
-    expect(result.indexOf('Analyze')).toBeLessThan(result.indexOf('Refactor'))
-  })
-
-  it('includes perspective in step node output', () => {
-    const nodes: WorkflowNode[] = [
-      makeNode({ id: '1', type: 'step', title: 'Security Review', properties: { action: 'Review authentication logic', details: 'Check for vulnerabilities', perspective: '보안 관점으로' } }),
-    ]
-    const result = generatePrompt(nodes, [])
-    expect(result).toContain('[보안 관점으로]')
-    expect(result).toContain('Review authentication logic')
-  })
-
-  it('generates conditional logic from decision node', () => {
-    const nodes: WorkflowNode[] = [
-      makeNode({
-        id: '1', type: 'decision', title: 'Error Check',
-        properties: { condition: 'If errors are found', trueBranch: 'Fix the errors', falseBranch: 'Proceed to next step' },
-      }),
-    ]
-    const result = generatePrompt(nodes, [])
-    expect(result).toContain('## Conditional Logic')
-    expect(result).toContain('If errors are found')
-    expect(result).toContain('Fix the errors')
-    expect(result).toContain('Proceed to next step')
-  })
-
-  it('generates output requirements from output node', () => {
-    const nodes: WorkflowNode[] = [
-      makeNode({ id: '1', type: 'output', title: 'Response', properties: { format: 'Markdown', tone: 'Professional', length: 'Concise' } }),
-    ]
-    const result = generatePrompt(nodes, [])
-    expect(result).toContain('## Output Requirements')
-    expect(result).toContain('Markdown')
-    expect(result).toContain('Professional')
-    expect(result).toContain('Concise')
-  })
-
-  it('excludes note nodes from prompt', () => {
-    const nodes: WorkflowNode[] = [
-      makeNode({ id: '1', type: 'note', title: 'Internal note', properties: { content: 'This should not appear' } }),
-    ]
-    const result = generatePrompt(nodes, [])
-    expect(result).not.toContain('This should not appear')
-  })
-
-  it('composes full prompt with orchestrator, context, team instructions, and output', () => {
-    const nodes: WorkflowNode[] = [
-      makeNode({ id: 'orch', type: 'orchestrator', title: 'Orchestrator', properties: { mission: 'Code review mission', goal: 'Improve quality' } }),
-      makeNode({ id: '1', type: 'role', title: 'Reviewer', properties: { persona: 'Code reviewer', expertise: 'TypeScript', constraints: '' } }),
-      makeNode({ id: '2', type: 'step', title: 'Review', properties: { action: 'Review the diff', details: '', perspective: '' } }),
-      makeNode({ id: '3', type: 'output', title: 'Report', properties: { format: 'Bullet points', tone: 'Direct', length: 'Short' } }),
-    ]
-    const edges: WorkflowEdge[] = [
-      { id: 'e1', source: 'orch', target: '1' },
-      { id: 'e2', source: '1', target: '2' },
-      { id: 'e3', source: '2', target: '3' },
-    ]
-    const result = generatePrompt(nodes, edges)
-    expect(result).toContain('## Mission')
-    expect(result).toContain('## Team Instructions')
-    expect(result).toContain('## Output Requirements')
-    const missionIdx = result.indexOf('## Mission')
-    const teamIdx = result.indexOf('## Team Instructions')
-    const outIdx = result.indexOf('## Output Requirements')
-    expect(missionIdx).toBeLessThan(teamIdx)
-    expect(teamIdx).toBeLessThan(outIdx)
-  })
-
-  it('returns warning for cyclic workflows', () => {
+  it('handles cycle detection', () => {
     const nodes: WorkflowNode[] = [
       makeNode({ id: '1', type: 'step', title: 'A', properties: { action: 'A', details: '', perspective: '' } }),
       makeNode({ id: '2', type: 'step', title: 'B', properties: { action: 'B', details: '', perspective: '' } }),
@@ -179,7 +94,68 @@ describe('generatePrompt', () => {
       { id: 'e1', source: '1', target: '2' },
       { id: 'e2', source: '2', target: '1' },
     ]
+    const result = generatePrompts(nodes, edges)
+    expect(result[0].content).toContain('Error')
+  })
+
+  it('excludes note nodes', () => {
+    const nodes: WorkflowNode[] = [
+      makeNode({ id: '1', type: 'note', title: 'Internal', properties: { content: 'secret note' } }),
+      makeNode({ id: '2', type: 'step', title: 'Do thing', properties: { action: 'Do it', details: '', perspective: '' } }),
+    ]
+    const result = generatePrompts(nodes, [])
+    const allContent = result.map((p) => p.content).join('')
+    expect(allContent).not.toContain('secret note')
+  })
+
+  it('generates fallback prompt when no roles exist', () => {
+    const nodes: WorkflowNode[] = [
+      makeNode({ id: 'orch', type: 'orchestrator', title: 'PM', properties: { mission: 'Do stuff', goal: '' } }),
+      makeNode({ id: 's1', type: 'step', title: 'Step 1', properties: { action: 'Do action', details: '', perspective: '' } }),
+      makeNode({ id: 'o1', type: 'output', title: 'Result', properties: { format: 'JSON', tone: '', length: '' } }),
+    ]
+    const edges: WorkflowEdge[] = [
+      { id: 'e1', source: 'orch', target: 's1' },
+      { id: 'e2', source: 's1', target: 'o1' },
+    ]
+    const result = generatePrompts(nodes, edges)
+    // Should have orchestrator + general fallback
+    expect(result.length).toBeGreaterThanOrEqual(1)
+    const orchPrompt = result.find((p) => p.type === 'orchestrator')!
+    expect(orchPrompt.content).toContain('Do stuff')
+  })
+
+  it('backward-compatible generatePrompt returns combined string', () => {
+    const nodes: WorkflowNode[] = [
+      makeNode({ id: 'orch', type: 'orchestrator', title: 'PM', properties: { mission: 'Test mission', goal: '' } }),
+      makeNode({ id: 'r1', type: 'role', title: 'Dev', properties: { persona: 'Developer', expertise: '', constraints: '' } }),
+      makeNode({ id: 's1', type: 'step', title: 'Code', properties: { action: 'Write code', details: '', perspective: '' } }),
+    ]
+    const edges: WorkflowEdge[] = [
+      { id: 'e1', source: 'orch', target: 'r1' },
+      { id: 'e2', source: 'r1', target: 's1' },
+    ]
     const result = generatePrompt(nodes, edges)
-    expect(result).toContain('Error')
+    expect(typeof result).toBe('string')
+    expect(result).toContain('Test mission')
+    expect(result).toContain('Write code')
+  })
+
+  it('outputs include role with output node connected', () => {
+    const nodes: WorkflowNode[] = [
+      makeNode({ id: 'orch', type: 'orchestrator', title: 'PM', properties: { mission: '', goal: '' } }),
+      makeNode({ id: 'r1', type: 'role', title: 'Writer', properties: { persona: 'Tech writer', expertise: '', constraints: '' } }),
+      makeNode({ id: 's1', type: 'step', title: 'Write', properties: { action: 'Write docs', details: '', perspective: '' } }),
+      makeNode({ id: 'o1', type: 'output', title: 'Docs', properties: { format: 'Markdown', tone: 'Clear', length: 'Detailed' } }),
+    ]
+    const edges: WorkflowEdge[] = [
+      { id: 'e1', source: 'orch', target: 'r1' },
+      { id: 'e2', source: 'r1', target: 's1' },
+      { id: 'e3', source: 's1', target: 'o1' },
+    ]
+    const result = generatePrompts(nodes, edges)
+    const writerPrompt = result.find((p) => p.label === 'Writer')!
+    expect(writerPrompt.content).toContain('Markdown')
+    expect(writerPrompt.content).toContain('Clear')
   })
 })
