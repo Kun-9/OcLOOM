@@ -4,6 +4,7 @@ import {
   ReactFlowProvider,
   Background,
   Controls,
+  MiniMap,
   useNodesState,
   useEdgesState,
   useReactFlow,
@@ -148,7 +149,23 @@ function CanvasInner() {
         className="bg-[--color-surface]"
       >
         <Background color="#1e1e22" gap={20} />
-        <Controls className="!bg-[--color-surface-raised] !border-[--color-border] !rounded-sm [&>button]:!bg-[--color-surface-raised] [&>button]:!border-[--color-border-subtle] [&>button]:!fill-[--color-text-muted] [&>button:hover]:!bg-[--color-surface-overlay]" />
+        <Controls position="top-right" className="!bg-[--color-surface-raised] !border-[--color-border] !rounded-sm [&>button]:!bg-[--color-surface-raised] [&>button]:!border-[--color-border-subtle] [&>button]:!fill-[--color-text-muted] [&>button:hover]:!bg-[--color-surface-overlay]" />
+        <MiniMap
+          pannable
+          zoomable
+          position="bottom-right"
+          maskColor="rgba(12, 12, 14, 0.85)"
+          bgColor="#0c0c0e"
+          nodeColor={(n) => {
+            const colors: Record<string, string> = {
+              orchestrator: '#e8364e', role: '#d4912a', context: '#2a9dba', step: '#3aa656', decision: '#c4a520', output: '#8a5ec4', note: '#555558',
+            }
+            return colors[n.type ?? ''] ?? '#555558'
+          }}
+          nodeStrokeWidth={0}
+          style={{ bottom: 270, zIndex: 5 }}
+          className="!bg-[#0c0c0e] !border-[--color-border-subtle] !rounded-sm"
+        />
       </ReactFlow>
     </div>
   )

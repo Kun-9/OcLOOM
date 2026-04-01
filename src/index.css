@@ -67,17 +67,18 @@ body {
 }
 .react-flow__minimap {
   background: #0c0c0e !important;
-  border: 1px solid #1e1e22 !important;
+  border: 1px solid #2a2a2e !important;
   border-radius: 2px !important;
-  bottom: 270px !important;
 }
 .react-flow__minimap svg,
 .react-flow__minimap-svg {
   background: #0c0c0e !important;
 }
-.react-flow__minimap-mask {
+.react-flow__minimap .react-flow__minimap-mask {
   fill: #0c0c0e !important;
-  opacity: 0.8 !important;
+  opacity: 0.85 !important;
+  stroke: #2a2a2e !important;
+  stroke-width: 1 !important;
 }
 .react-flow__minimap-node {
   stroke: none !important;
