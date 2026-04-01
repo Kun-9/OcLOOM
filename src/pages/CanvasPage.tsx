@@ -39,6 +39,23 @@ function Toolbar() {
     setShowLoad(false)
   }
 
+  const handleImportMd = () => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = '.md,.txt'
+    input.onchange = async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0]
+      if (!file) return
+      const text = await file.text()
+      const { parseMarkdownToWorkflow } = await import('../engine/markdownParser')
+      const { nodes: parsedNodes, edges: parsedEdges } = parseMarkdownToWorkflow(text)
+      if (parsedNodes.length > 0) {
+        loadWorkflow(parsedNodes, parsedEdges, file.name.replace(/\.(md|txt)$/, ''))
+      }
+    }
+    input.click()
+  }
+
   const handleSaveSkill = async () => {
     const name = prompt('Skill name:')
     if (!name) return
@@ -67,6 +84,7 @@ function Toolbar() {
           {saving ? 'Saving...' : 'Save'}
         </button>
         <button onClick={handleLoad} className="px-3 py-1 text-xs rounded bg-gray-700 hover:bg-gray-600 text-gray-300">Load</button>
+        <button onClick={handleImportMd} className="px-3 py-1 text-xs rounded bg-cyan-700 hover:bg-cyan-600 text-white">Import MD</button>
         <button onClick={handleSaveSkill} className="px-3 py-1 text-xs rounded bg-purple-700 hover:bg-purple-600 text-white">Save as Skill</button>
         <div className="flex-1" />
         <button onClick={clearWorkflow} className="px-3 py-1 text-xs rounded bg-red-900 hover:bg-red-800 text-red-300">Clear</button>
