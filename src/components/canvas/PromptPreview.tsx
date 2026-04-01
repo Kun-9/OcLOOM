@@ -69,7 +69,7 @@ export function PromptPreview() {
   }
 
   return (
-    <div className="absolute bottom-0 left-0 right-0 h-64 bg-[--color-surface-raised] border-t border-[--color-border] flex flex-col z-10">
+    <div className="absolute bottom-0 left-0 right-0 h-64 bg-[#0c0c0e] border-t border-[--color-border] flex flex-col z-10">
       {/* Header */}
       <div className="flex items-center justify-between px-3 h-8 border-b border-[--color-border-subtle] shrink-0">
         <span className="text-[10px] font-medium text-[--color-text-muted] uppercase tracking-[0.15em]">

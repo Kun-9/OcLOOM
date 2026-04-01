@@ -83,6 +83,12 @@ body {
 .react-flow__minimap-node {
   stroke: none !important;
 }
+/* Node handles - bigger and visible */
+.react-flow__handle {
+  width: 8px !important;
+  height: 8px !important;
+  border: 2px solid #0c0c0e !important;
+}
 .react-flow__edge-path {
   stroke: #606068 !important;
   stroke-width: 2 !important;
@@ -93,6 +99,14 @@ body {
 .react-flow__attribution {
   display: none !important;
 }
+
+/* Node type tinted backgrounds */
+.react-flow__node-orchestrator > div { background: #1a0f11 !important; }
+.react-flow__node-role > div { background: #1a1508 !important; }
+.react-flow__node-context > div { background: #0c1518 !important; }
+.react-flow__node-step > div { background: #0c1610 !important; }
+.react-flow__node-decision > div { background: #18160a !important; }
+.react-flow__node-output > div { background: #14101a !important; }
 
 /* Scrollbar styling */
 ::-webkit-scrollbar { width: 4px; height: 4px; }
