@@ -8,6 +8,33 @@ function roleName(node: WorkflowNode): string {
   return props.persona || props.expertise || node.title
 }
 
+/** Assign unique display names when multiple roles share the same name */
+function buildUniqueRoleNames(roleNodes: WorkflowNode[]): Map<string, string> {
+  const nameCount = new Map<string, number>()
+  const nameIndex = new Map<string, number>()
+  const result = new Map<string, string>()
+
+  // Count occurrences
+  for (const role of roleNodes) {
+    const name = roleName(role)
+    nameCount.set(name, (nameCount.get(name) ?? 0) + 1)
+  }
+
+  // Assign unique names
+  for (const role of roleNodes) {
+    const name = roleName(role)
+    if (nameCount.get(name)! > 1) {
+      const idx = (nameIndex.get(name) ?? 0) + 1
+      nameIndex.set(name, idx)
+      result.set(role.id, `${name} #${idx}`)
+    } else {
+      result.set(role.id, name)
+    }
+  }
+
+  return result
+}
+
 export interface GeneratedPrompt {
   id: string
   label: string
@@ -39,18 +66,21 @@ export function generatePrompts(nodes: WorkflowNode[], edges: WorkflowEdge[]): G
   const roleNodes = sorted.map((id) => nodeMap.get(id)!).filter((n) => n.type === 'role')
   const roleIds = new Set(roleNodes.map((r) => r.id))
 
-  // Detect inter-role dependencies
-  const roleFlow = detectRoleFlow(roleNodes, adjacency, reverseAdj, nodeMap, roleIds)
+  // Build unique names for roles with duplicate personas
+  const uniqueNames = buildUniqueRoleNames(roleNodes)
+
+  // Detect inter-role dependencies (using unique names)
+  const roleFlow = detectRoleFlow(roleNodes, adjacency, reverseAdj, nodeMap, roleIds, uniqueNames)
 
   // Generate orchestrator prompt
   if (orchestratorNode) {
-    results.push(buildOrchestratorPrompt(orchestratorNode, roleNodes, roleFlow, adjacency, nodeMap, roleIds))
+    results.push(buildOrchestratorPrompt(orchestratorNode, roleNodes, roleFlow, adjacency, nodeMap, roleIds, uniqueNames))
   }
 
   // Generate per-role prompts
   for (const role of roleNodes) {
     const scopedNodes = getReachableNodes(role.id, adjacency, nodeMap, roleIds)
-    results.push(buildRolePrompt(role, scopedNodes, roleFlow, adjacency, reverseAdj, nodeMap, roleIds))
+    results.push(buildRolePrompt(role, scopedNodes, roleFlow, adjacency, reverseAdj, nodeMap, roleIds, uniqueNames))
   }
 
   // Fallback: no roles
@@ -82,14 +112,15 @@ function detectRoleFlow(
   adjacency: Map<string, string[]>,
   reverseAdj: Map<string, string[]>,
   nodeMap: Map<string, WorkflowNode>,
-  roleIds: Set<string>
+  roleIds: Set<string>,
+  unames: Map<string, string>
 ): Map<string, RoleFlowInfo> {
   const flowMap = new Map<string, RoleFlowInfo>()
 
   for (const role of roleNodes) {
     flowMap.set(role.id, {
       roleId: role.id,
-      roleTitle: roleName(role),
+      roleTitle: unames.get(role.id) ?? roleName(role),
       upstreamRoles: [],
       downstreamRoles: [],
     })
@@ -102,14 +133,13 @@ function detectRoleFlow(
       const neighbors = adjacency.get(node.id) ?? []
       for (const neighborId of neighbors) {
         if (roleIds.has(neighborId) && neighborId !== role.id) {
-          const targetRole = nodeMap.get(neighborId)!
           const flow = flowMap.get(role.id)!
           if (!flow.downstreamRoles.some((r) => r.id === neighborId)) {
-            flow.downstreamRoles.push({ id: neighborId, title: roleName(targetRole) })
+            flow.downstreamRoles.push({ id: neighborId, title: unames.get(neighborId)! })
           }
           const targetFlow = flowMap.get(neighborId)!
           if (!targetFlow.upstreamRoles.some((r) => r.id === role.id)) {
-            targetFlow.upstreamRoles.push({ id: role.id, title: roleName(role) })
+            targetFlow.upstreamRoles.push({ id: role.id, title: unames.get(role.id)! })
           }
         }
       }
@@ -119,14 +149,13 @@ function detectRoleFlow(
     const directDownstream = adjacency.get(role.id) ?? []
     for (const downId of directDownstream) {
       if (roleIds.has(downId) && downId !== role.id) {
-        const targetRole = nodeMap.get(downId)!
         const flow = flowMap.get(role.id)!
         if (!flow.downstreamRoles.some((r) => r.id === downId)) {
-          flow.downstreamRoles.push({ id: downId, title: roleName(targetRole) })
+          flow.downstreamRoles.push({ id: downId, title: unames.get(downId)! })
         }
         const targetFlow = flowMap.get(downId)!
         if (!targetFlow.upstreamRoles.some((r) => r.id === role.id)) {
-          targetFlow.upstreamRoles.push({ id: role.id, title: roleName(role) })
+          targetFlow.upstreamRoles.push({ id: role.id, title: unames.get(role.id)! })
         }
       }
     }
@@ -143,7 +172,8 @@ function buildOrchestratorPrompt(
   roleFlow: Map<string, RoleFlowInfo>,
   adjacency: Map<string, string[]>,
   nodeMap: Map<string, WorkflowNode>,
-  roleIds: Set<string>
+  roleIds: Set<string>,
+  unames: Map<string, string>
 ): GeneratedPrompt {
   const orchProps = orchestratorNode.properties as OrchestratorProperties
   const L: string[] = []
@@ -159,16 +189,16 @@ function buildOrchestratorPrompt(
     roleNodes.forEach((role, i) => {
       const rp = role.properties as RoleProperties
       const desc = rp.persona || rp.expertise || 'Team member'
-      L.push(`  <agent id="${i + 1}" name="${roleName(role)}">${desc}</agent>`)
+      L.push(`  <agent id="${i + 1}" name="${unames.get(role.id) ?? roleName(role)}">${desc}</agent>`)
     })
     L.push('</team>')
 
     L.push('')
     L.push('<execution_flow>')
-    L.push(buildFlowXml(roleNodes, roleFlow))
+    L.push(buildFlowXml(roleNodes, roleFlow, unames))
     L.push('</execution_flow>')
 
-    const handoffs = buildHandoffProtocol(roleNodes, roleFlow, adjacency, nodeMap, roleIds)
+    const handoffs = buildHandoffProtocol(roleNodes, roleFlow, adjacency, nodeMap, roleIds, unames)
     if (handoffs.length > 0) {
       L.push('')
       L.push('<handoff_protocol>')
@@ -193,7 +223,7 @@ function buildOrchestratorPrompt(
   }
 }
 
-function buildFlowXml(roleNodes: WorkflowNode[], roleFlow: Map<string, RoleFlowInfo>): string {
+function buildFlowXml(roleNodes: WorkflowNode[], roleFlow: Map<string, RoleFlowInfo>, unames: Map<string, string>): string {
   const L: string[] = []
 
   // Classify each role
@@ -207,7 +237,7 @@ function buildFlowXml(roleNodes: WorkflowNode[], roleFlow: Map<string, RoleFlowI
       : ''
     const typeAttr = flow.upstreamRoles.length === 0 ? ' entry="true"' : ''
     const sinkAttr = flow.downstreamRoles.length === 0 ? ' terminal="true"' : ''
-    L.push(`  <node name="${roleName(role)}"${typeAttr}${sinkAttr}${fromAttr}${toAttr} />`)
+    L.push(`  <node name="${unames.get(role.id) ?? roleName(role)}"${typeAttr}${sinkAttr}${fromAttr}${toAttr} />`)
   }
 
   // Explicit edges
@@ -215,7 +245,7 @@ function buildFlowXml(roleNodes: WorkflowNode[], roleFlow: Map<string, RoleFlowI
   for (const role of roleNodes) {
     const flow = roleFlow.get(role.id)!
     for (const ds of flow.downstreamRoles) {
-      edges.push(`  <edge from="${roleName(role)}" to="${ds.title}" />`)
+      edges.push(`  <edge from="${unames.get(role.id) ?? roleName(role)}" to="${ds.title}" />`)
     }
   }
   if (edges.length > 0) {
@@ -237,7 +267,8 @@ function buildHandoffProtocol(
   roleFlow: Map<string, RoleFlowInfo>,
   adjacency: Map<string, string[]>,
   nodeMap: Map<string, WorkflowNode>,
-  roleIds: Set<string>
+  roleIds: Set<string>,
+  unames: Map<string, string>
 ): string[] {
   const handoffs: string[] = []
   for (const role of roleNodes) {
@@ -254,8 +285,8 @@ function buildHandoffProtocol(
     for (const downstream of flow.downstreamRoles) {
       const deliverable = outputs.length > 0
         ? outputs.join(', ')
-        : `${roleName(role)}'s analysis results`
-      handoffs.push(`  <handoff from="${roleName(role)}" to="${downstream.title}">${deliverable}</handoff>`)
+        : `${unames.get(role.id)}'s analysis results`
+      handoffs.push(`  <handoff from="${unames.get(role.id)}" to="${downstream.title}">${deliverable}</handoff>`)
     }
   }
   return handoffs
@@ -270,7 +301,8 @@ function buildRolePrompt(
   adjacency: Map<string, string[]>,
   reverseAdj: Map<string, string[]>,
   nodeMap: Map<string, WorkflowNode>,
-  roleIds: Set<string>
+  roleIds: Set<string>,
+  unames: Map<string, string>
 ): GeneratedPrompt {
   const roleProps = role.properties as RoleProperties
   const flow = roleFlow.get(role.id)!
@@ -388,7 +420,7 @@ function buildRolePrompt(
 
   return {
     id: role.id,
-    label: roleName(role),
+    label: unames.get(role.id) ?? roleName(role),
     type: 'role',
     content: L.join('\n').trimEnd(),
   }
