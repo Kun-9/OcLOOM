@@ -17,11 +17,18 @@ export function Modal({ onClose, title, children }: ModalProps) {
   }, [onClose])
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <button
+        type="button"
+        aria-label="Close modal"
+        onClick={onClose}
+        className="absolute inset-0 bg-black/60 backdrop-blur-[2px]"
+      />
       <div
+        role="dialog"
+        aria-modal="true"
         className="relative z-10 w-80 bg-[--color-surface-raised] border border-[--color-border] rounded shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
       >
         {title && (
           <div className="flex items-center justify-between px-4 py-3 border-b border-[--color-border-subtle]">

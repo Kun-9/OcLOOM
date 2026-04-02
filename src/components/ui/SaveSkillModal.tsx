@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Modal } from './Modal'
 
 interface SaveSkillModalProps {
@@ -11,6 +11,11 @@ export function SaveSkillModal({ onSave, onClose }: SaveSkillModalProps) {
   const [category, setCategory] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const nameInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    nameInputRef.current?.focus()
+  }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -23,7 +28,7 @@ export function SaveSkillModal({ onSave, onClose }: SaveSkillModalProps) {
   }
 
   return (
-    <Modal onClose={onClose} title="Save as Skill">
+    <Modal onClose={onClose} title="Save">
       {saved ? (
         <div className="px-4 py-8 text-center text-xs text-[--color-node-step] tracking-wide">
           Skill saved
@@ -31,9 +36,10 @@ export function SaveSkillModal({ onSave, onClose }: SaveSkillModalProps) {
       ) : (
         <form onSubmit={handleSubmit} className="p-4 flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] text-[--color-text-muted] tracking-widest uppercase">Name</label>
+            <label htmlFor="save-skill-name" className="text-[10px] text-[--color-text-muted] tracking-widest uppercase">Name</label>
             <input
-              autoFocus
+              id="save-skill-name"
+              ref={nameInputRef}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="my-skill"
@@ -41,8 +47,9 @@ export function SaveSkillModal({ onSave, onClose }: SaveSkillModalProps) {
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] text-[--color-text-muted] tracking-widest uppercase">Category</label>
+            <label htmlFor="save-skill-category" className="text-[10px] text-[--color-text-muted] tracking-widest uppercase">Category</label>
             <input
+              id="save-skill-category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               placeholder="general"

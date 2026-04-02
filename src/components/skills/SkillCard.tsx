@@ -41,9 +41,9 @@ export function SkillCard({ skill, onLoad, onDelete }: SkillCardProps) {
               >
                 {skill.category}
               </span>
-              {skill.executionMode && (
-                <span className="text-[9px] font-mono text-[--color-text-muted] tracking-wider">
-                  {skill.executionMode === 'claude-team' ? 'TEAM' : 'SUB-AGENT'}
+              {skill.executionMode === 'claude-team' && (
+                <span className="text-[9px] font-mono font-semibold tracking-wider px-1.5 py-0.5 rounded-sm border border-[--color-accent]/30 bg-[--color-accent]/10 text-[--color-accent]">
+                  TEAM
                 </span>
               )}
             </div>
@@ -70,6 +70,7 @@ export function SkillCard({ skill, onLoad, onDelete }: SkillCardProps) {
       {/* Actions */}
       <div className="flex border-t border-[--color-border-subtle]">
         <button
+          type="button"
           onClick={() => onLoad(skill)}
           className="flex-1 px-3 py-1.5 text-[10px] font-medium tracking-wide text-[--color-text-secondary] hover:text-[--color-text-primary] hover:bg-[--color-surface-overlay] transition-colors"
         >
@@ -77,6 +78,7 @@ export function SkillCard({ skill, onLoad, onDelete }: SkillCardProps) {
         </button>
         <div className="w-px bg-[--color-border-subtle]" />
         <button
+          type="button"
           onClick={() => onDelete(skill.id)}
           className="px-3 py-1.5 text-[10px] font-medium tracking-wide text-[--color-text-muted] hover:text-[--color-node-orchestrator] hover:bg-[--color-node-orchestrator]/5 transition-colors"
         >
