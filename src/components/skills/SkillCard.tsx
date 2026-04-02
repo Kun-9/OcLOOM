@@ -6,24 +6,80 @@ interface SkillCardProps {
   onDelete: (id: string) => void
 }
 
+const CATEGORY_COLORS: Record<string, string> = {
+  'code-review': '--color-node-step',
+  writing: '--color-node-role',
+  analysis: '--color-node-context',
+  general: '--color-node-note',
+}
+
+function categoryColor(cat: string): string {
+  return CATEGORY_COLORS[cat] ?? '--color-node-output'
+}
+
 export function SkillCard({ skill, onLoad, onDelete }: SkillCardProps) {
+  const color = categoryColor(skill.category)
+  const nodeCount = skill.workflow.nodes.filter((n) => n.type !== 'note').length
+  const roleCount = skill.workflow.nodes.filter((n) => n.type === 'role').length
+
   return (
-    <div className="bg-gray-800 border border-gray-700 rounded-lg p-4 flex flex-col gap-3 hover:border-gray-600 transition-colors">
-      <div className="flex items-start justify-between">
-        <div>
-          <h3 className="text-white font-medium">{skill.name}</h3>
-          <span className="text-xs text-purple-400 bg-purple-900/30 px-2 py-0.5 rounded-full">{skill.category}</span>
+    <div className="bg-[--color-surface-raised] border border-[--color-border] rounded-sm flex flex-col hover:border-[--color-border-subtle] transition-colors group">
+      {/* Top accent bar */}
+      <div className="h-0.5 rounded-t-sm" style={{ background: `var(${color})` }} />
+
+      <div className="px-3 pt-3 pb-2.5 flex flex-col gap-2 flex-1">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-col gap-1 min-w-0">
+            <h3 className="text-xs font-semibold text-[--color-text-primary] truncate leading-tight">
+              {skill.name}
+            </h3>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span
+                className="text-[9px] font-mono font-semibold tracking-wider px-1.5 py-0.5 rounded-sm"
+                style={{ color: `var(${color})`, background: `color-mix(in srgb, var(${color}) 12%, transparent)` }}
+              >
+                {skill.category}
+              </span>
+              {skill.executionMode && (
+                <span className="text-[9px] font-mono text-[--color-text-muted] tracking-wider">
+                  {skill.executionMode === 'claude-team' ? 'TEAM' : 'SUB-AGENT'}
+                </span>
+              )}
+            </div>
+          </div>
+          <span className="text-[9px] text-[--color-text-muted] font-mono shrink-0 mt-0.5">
+            {new Date(skill.createdAt).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })}
+          </span>
         </div>
-        <span className="text-xs text-gray-600">{new Date(skill.createdAt).toLocaleDateString()}</span>
+
+        {/* Stats */}
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-[--color-text-muted]">{nodeCount} nodes</span>
+          {roleCount > 0 && (
+            <>
+              <span className="text-[--color-border-subtle]">·</span>
+              <span className="text-[10px] text-[--color-text-muted]">{roleCount} roles</span>
+            </>
+          )}
+          <span className="text-[--color-border-subtle]">·</span>
+          <span className="text-[10px] text-[--color-text-muted]">{skill.workflow.edges.length} edges</span>
+        </div>
       </div>
-      <p className="text-gray-400 text-sm">
-        {skill.workflow.nodes.length} nodes &middot; {skill.workflow.edges.length} connections
-      </p>
-      <div className="flex gap-2 mt-auto">
-        <button onClick={() => onLoad(skill)} className="flex-1 px-3 py-1.5 text-xs rounded bg-blue-600 hover:bg-blue-500 text-white">
-          Open in Canvas
+
+      {/* Actions */}
+      <div className="flex border-t border-[--color-border-subtle]">
+        <button
+          onClick={() => onLoad(skill)}
+          className="flex-1 px-3 py-1.5 text-[10px] font-medium tracking-wide text-[--color-text-secondary] hover:text-[--color-text-primary] hover:bg-[--color-surface-overlay] transition-colors"
+        >
+          Open
         </button>
-        <button onClick={() => onDelete(skill.id)} className="px-3 py-1.5 text-xs rounded bg-gray-700 hover:bg-red-900 text-gray-400 hover:text-red-300">
+        <div className="w-px bg-[--color-border-subtle]" />
+        <button
+          onClick={() => onDelete(skill.id)}
+          className="px-3 py-1.5 text-[10px] font-medium tracking-wide text-[--color-text-muted] hover:text-[--color-node-orchestrator] hover:bg-[--color-node-orchestrator]/5 transition-colors"
+        >
           Delete
         </button>
       </div>
