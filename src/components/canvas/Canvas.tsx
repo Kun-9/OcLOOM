@@ -189,6 +189,15 @@ function CanvasInner() {
     }
     const handler = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (e.target instanceof HTMLElement && e.target.closest('[role="dialog"]')) return
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        const { canUndo, undo } = useWorkflowStore.getState()
+        if (canUndo) {
+          e.preventDefault()
+          undo()
+        }
+        return
+      }
       if (e.key === 'Escape' || e.key === 'ㅂ') {
         setPendingNodeType(null)
         setPendingConnectionSourceId(null)

@@ -15,6 +15,7 @@ describe('workflowStore', () => {
         },
       ],
       edges: [],
+      history: [],
       selectedNodeId: null,
       workflowName: 'Untitled',
       showOwnershipEdges: false,
@@ -22,6 +23,7 @@ describe('workflowStore', () => {
       fitViewTrigger: 0,
       layoutTrigger: 0,
       layoutMode: 'bfs',
+      canUndo: false,
     })
   })
 
@@ -44,11 +46,12 @@ describe('workflowStore', () => {
   it('adds a role node', () => {
     const { addNode } = useWorkflowStore.getState()
     addNode('role', { x: 100, y: 200 })
-    const { nodes, edges } = useWorkflowStore.getState()
+    const { nodes, edges, canUndo } = useWorkflowStore.getState()
     const roleNodes = nodes.filter((n) => n.type === 'role')
     expect(roleNodes).toHaveLength(1)
     expect(roleNodes[0].position).toEqual({ x: 100, y: 200 })
     expect(edges.find((edge) => edge.source === 'orchestrator' && edge.target === roleNodes[0].id)?.kind).toBe('ownership')
+    expect(canUndo).toBe(true)
   })
 
   it('allows multiple role nodes', () => {
@@ -160,6 +163,8 @@ describe('workflowStore', () => {
     expect(state.nodes).toHaveLength(1)
     expect(state.nodes[0].type).toBe('orchestrator')
     expect(state.edges).toHaveLength(0)
+    expect(state.canUndo).toBe(false)
+    expect(state.history).toHaveLength(0)
   })
 
   it('loadWorkflow adds orchestrator if missing', () => {
@@ -272,5 +277,58 @@ describe('workflowStore', () => {
     )
 
     expect(useWorkflowStore.getState().edges.find((edge) => edge.source === 'orchestrator' && edge.target === 'role-2')?.kind).toBe('ownership')
+  })
+
+  it('undoes graph mutations in reverse order', () => {
+    const { addNode, addEdge, undo } = useWorkflowStore.getState()
+
+    addNode('role', { x: 0, y: 0 })
+    addNode('step', { x: 100, y: 0 })
+
+    const { nodes } = useWorkflowStore.getState()
+    const roleNode = nodes.find((n) => n.type === 'role')!
+    const stepNode = nodes.find((n) => n.type === 'step')!
+
+    addEdge(roleNode.id, stepNode.id)
+    expect(useWorkflowStore.getState().canUndo).toBe(true)
+    expect(useWorkflowStore.getState().edges).toHaveLength(2)
+
+    undo()
+    expect(useWorkflowStore.getState().edges).toHaveLength(1)
+    expect(useWorkflowStore.getState().canUndo).toBe(true)
+
+    undo()
+    expect(useWorkflowStore.getState().nodes.find((n) => n.type === 'step')).toBeUndefined()
+    expect(useWorkflowStore.getState().canUndo).toBe(true)
+
+    undo()
+    expect(useWorkflowStore.getState().nodes).toHaveLength(1)
+    expect(useWorkflowStore.getState().canUndo).toBe(false)
+  })
+
+  it('resets undo history on loadWorkflow', () => {
+    const { addNode, loadWorkflow } = useWorkflowStore.getState()
+
+    addNode('role', { x: 0, y: 0 })
+    expect(useWorkflowStore.getState().canUndo).toBe(true)
+
+    loadWorkflow(
+      [
+        {
+          id: 'orchestrator',
+          type: 'orchestrator' as const,
+          title: 'Loaded Orchestrator',
+          description: '',
+          properties: { mission: '', goal: '' },
+          position: { x: 300, y: 30 },
+        },
+      ],
+      [],
+      'Loaded Workflow',
+    )
+
+    const state = useWorkflowStore.getState()
+    expect(state.canUndo).toBe(false)
+    expect(state.history).toHaveLength(0)
   })
 })

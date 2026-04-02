@@ -4,6 +4,14 @@ import { autoLayout } from '../engine/autoLayout'
 import type { LayoutMode } from '../engine/autoLayout'
 import type { WorkflowNode, WorkflowEdge, NodeType, NodeProperties, ExecutionMode } from '../types'
 
+interface WorkflowSnapshot {
+  nodes: WorkflowNode[]
+  edges: WorkflowEdge[]
+  selectedNodeId: string | null
+  workflowName: string
+  nodeCounter: number
+}
+
 function createOwnershipEdge(roleId: string): WorkflowEdge {
   return {
     id: `edge-orchestrator-${roleId}`,
@@ -31,6 +39,7 @@ function ensureRoleOwnershipEdges(nodes: WorkflowNode[], edges: WorkflowEdge[]):
 interface WorkflowState {
   nodes: WorkflowNode[]
   edges: WorkflowEdge[]
+  history: WorkflowSnapshot[]
   selectedNodeId: string | null
   workflowName: string
   showOwnershipEdges: boolean
@@ -38,6 +47,7 @@ interface WorkflowState {
   fitViewTrigger: number
   layoutTrigger: number
   layoutMode: LayoutMode
+  canUndo: boolean
 
   addNode: (type: NodeType, position: { x: number; y: number }) => void
   removeNode: (id: string) => void
@@ -56,6 +66,7 @@ interface WorkflowState {
   setExecutionMode: (mode: ExecutionMode) => void
   requestLayout: () => void
   layoutNodes: (nodeSizes?: Map<string, { width: number; height: number }>) => void
+  undo: () => void
 }
 
 const ORCHESTRATOR_NODE: WorkflowNode = {
@@ -67,9 +78,39 @@ const ORCHESTRATOR_NODE: WorkflowNode = {
   position: { x: 300, y: 30 },
 }
 
+function createSnapshot(state: WorkflowState): WorkflowSnapshot {
+  return {
+    nodes: state.nodes.map((node) => ({
+      ...node,
+      position: { ...node.position },
+      properties: { ...node.properties },
+    })),
+    edges: state.edges.map((edge) => ({ ...edge })),
+    selectedNodeId: state.selectedNodeId,
+    workflowName: state.workflowName,
+    nodeCounter: state.nodeCounter,
+  }
+}
+
+function withHistory(
+  state: WorkflowState,
+  update: Partial<WorkflowState> | WorkflowState,
+): Partial<WorkflowState> | WorkflowState {
+  if (update === state) {
+    return state
+  }
+
+  return {
+    ...update,
+    history: [...state.history, createSnapshot(state)],
+    canUndo: true,
+  }
+}
+
 export const useWorkflowStore = create<WorkflowState>((set) => ({
   nodes: [{ ...ORCHESTRATOR_NODE }],
   edges: [],
+  history: [],
   selectedNodeId: null,
   workflowName: 'Untitled',
   showOwnershipEdges: false,
@@ -77,6 +118,7 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
   fitViewTrigger: 0,
   layoutTrigger: 0,
   layoutMode: 'bfs' as LayoutMode,
+  canUndo: false,
   executionMode: 'claude-team' as ExecutionMode,
 
   addNode: (type, position) =>
@@ -92,48 +134,48 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
         position,
       }
 
-      return {
+      return withHistory(state, {
         nodeCounter: counter,
         nodes: [...state.nodes, newNode],
         edges: type === 'role'
           ? ensureRoleOwnershipEdges([...state.nodes, newNode], state.edges)
           : state.edges,
-      }
+      })
     }),
 
   removeNode: (id) =>
     set((state) => {
       if (state.nodes.find((n) => n.id === id)?.type === 'orchestrator') return state
-      return {
+      return withHistory(state, {
         nodes: state.nodes.filter((n) => n.id !== id),
         edges: state.edges.filter((e) => e.source !== id && e.target !== id),
         selectedNodeId: state.selectedNodeId === id ? null : state.selectedNodeId,
-      }
+      })
     }),
 
   updateNodePosition: (id, position) =>
-    set((state) => ({
+    set((state) => withHistory(state, {
       nodes: state.nodes.map((n) => (n.id === id ? { ...n, position } : n)),
     })),
 
   updateNodePositions: (positions) =>
     set((state) => {
       const positionMap = new Map(positions.map((item) => [item.id, item.position]))
-      return {
+      return withHistory(state, {
         nodes: state.nodes.map((node) => {
           const nextPosition = positionMap.get(node.id)
           return nextPosition ? { ...node, position: nextPosition } : node
         }),
-      }
+      })
     }),
 
   updateNodeTitle: (id, title) =>
-    set((state) => ({
+    set((state) => withHistory(state, {
       nodes: state.nodes.map((n) => (n.id === id ? { ...n, title } : n)),
     })),
 
   updateNodeProperties: (id, properties) =>
-    set((state) => ({
+    set((state) => withHistory(state, {
       nodes: state.nodes.map((n) => (n.id === id ? { ...n, properties } : n)),
     })),
 
@@ -141,7 +183,7 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
     set((state) => {
       const id = `edge-${source}-${target}`
       if (state.edges.some((e) => e.id === id)) return state
-      return {
+      return withHistory(state, {
         edges: [
           ...state.edges,
           {
@@ -151,17 +193,18 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
             kind: inferWorkflowEdgeKind({ source, target }, state.nodes),
           },
         ],
-      }
+      })
     }),
 
   removeEdge: (id) =>
-    set((state) => ({
+    set((state) => withHistory(state, {
       edges: state.edges.filter((e) => e.id !== id),
     })),
 
   selectNode: (id) => set({ selectedNodeId: id }),
 
-  setWorkflowName: (name) => set({ workflowName: name }),
+  setWorkflowName: (name) =>
+    set((state) => withHistory(state, { workflowName: name })),
 
   setShowOwnershipEdges: (show) => set({ showOwnershipEdges: show }),
 
@@ -169,10 +212,12 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
     set({
       nodes: [{ ...ORCHESTRATOR_NODE }],
       edges: [],
+      history: [],
       selectedNodeId: null,
       workflowName: 'Untitled',
       showOwnershipEdges: false,
       nodeCounter: 0,
+      canUndo: false,
     }),
 
   loadWorkflow: (nodes, edges, name) =>
@@ -183,8 +228,10 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
       return {
         nodes: normalizedNodes,
         edges: normalizedEdges,
+        history: [],
         selectedNodeId: null,
         workflowName: name,
+        canUndo: false,
       }
     }),
 
@@ -197,8 +244,25 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
     })),
 
   layoutNodes: (nodeSizes) =>
-    set((state) => ({
+    set((state) => withHistory(state, {
       nodes: autoLayout(state.nodes, state.edges, state.layoutMode, nodeSizes),
       fitViewTrigger: state.fitViewTrigger + 1,
     })),
+
+  undo: () =>
+    set((state) => {
+      const previous = state.history[state.history.length - 1]
+
+      if (!previous) {
+        return state
+      }
+
+      const nextHistory = state.history.slice(0, -1)
+
+      return {
+        ...previous,
+        history: nextHistory,
+        canUndo: nextHistory.length > 0,
+      }
+    }),
 }))
