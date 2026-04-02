@@ -1,8 +1,11 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 
-export function OrchestratorNode({ data }: NodeProps) {
+export function OrchestratorNode({ data, selected }: NodeProps) {
   return (
-    <div className="bg-[--color-surface-raised] border border-[--color-border] border-l-2 border-l-[--color-node-orchestrator] rounded-sm px-3 py-2.5 min-w-[180px]">
+    <div
+      className="bg-[--color-surface-raised] border rounded-sm px-3 py-2.5 min-w-[180px] transition-colors"
+      style={{ borderColor: selected ? 'var(--color-node-orchestrator)' : 'var(--color-border)', }}
+    >
       <Handle type="source" position={Position.Bottom} className="!bg-[--color-node-orchestrator]" />
       <div className="flex items-center gap-2 mb-0.5">
         <span className="text-[9px] font-mono font-semibold text-[--color-node-orchestrator] tracking-wider">ORCH</span>

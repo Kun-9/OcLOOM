@@ -1,8 +1,11 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 
-export function OutputNode({ data }: NodeProps) {
+export function OutputNode({ data, selected }: NodeProps) {
   return (
-    <div className="bg-[--color-surface-raised] border border-[--color-border] border-l-2 border-l-[--color-node-output] rounded-sm px-3 py-2.5 min-w-[150px]">
+    <div
+      className="bg-[--color-surface-raised] border rounded-sm px-3 py-2.5 min-w-[150px] transition-colors"
+      style={{ borderColor: selected ? 'var(--color-node-output)' : 'var(--color-border)', }}
+    >
       <Handle type="target" position={Position.Top} className="!bg-[--color-node-output]" />
       <div className="flex items-center gap-2 mb-0.5">
         <span className="text-[9px] font-mono font-semibold text-[--color-node-output] tracking-wider">OUT</span>

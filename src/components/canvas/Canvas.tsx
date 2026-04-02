@@ -22,7 +22,7 @@ import { StepNode } from '../nodes/StepNode'
 import { DecisionNode } from '../nodes/DecisionNode'
 import { OutputNode } from '../nodes/OutputNode'
 import { NoteNode } from '../nodes/NoteNode'
-import type { WorkflowNode, NodeType } from '../../types'
+import type { WorkflowNode, WorkflowEdge, NodeType } from '../../types'
 
 const nodeTypes: NodeTypes = {
   orchestrator: OrchestratorNode,
@@ -46,33 +46,64 @@ function toFlowNodes(wfNodes: WorkflowNode[]): Node[] {
   }))
 }
 
-function toFlowEdges(wfEdges: { id: string; source: string; target: string; label?: string }[]): Edge[] {
+function toFlowEdges(wfEdges: WorkflowEdge[]): Edge[] {
   return wfEdges.map((e) => ({
     id: e.id,
     source: e.source,
     target: e.target,
     label: e.label,
-    animated: true,
-    style: { stroke: '#505058', strokeWidth: 2 },
+    animated: e.kind !== 'ownership',
+    style: e.kind === 'ownership'
+      ? {
+          stroke: '#6a6a72',
+          strokeWidth: 1,
+          strokeOpacity: 0.3,
+          strokeDasharray: '5 4',
+        }
+      : {
+          stroke: '#505058',
+          strokeWidth: 2,
+        },
   }))
 }
 
 function CanvasInner() {
   const storeNodes = useWorkflowStore((s) => s.nodes)
   const storeEdges = useWorkflowStore((s) => s.edges)
+  const showOwnershipEdges = useWorkflowStore((s) => s.showOwnershipEdges)
   const fitViewTrigger = useWorkflowStore((s) => s.fitViewTrigger)
-  const { screenToFlowPosition, fitView } = useReactFlow()
+  const layoutTrigger = useWorkflowStore((s) => s.layoutTrigger)
+  const { screenToFlowPosition, fitView, getNodes } = useReactFlow()
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(storeNodes))
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(toFlowEdges(storeEdges))
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership')))
 
   // Sync store -> React Flow via React lifecycle
   useEffect(() => {
-    setNodes(toFlowNodes(storeNodes))
+    setNodes((currentNodes) => {
+      const selectedIds = new Set(currentNodes.filter((node) => node.selected).map((node) => node.id))
+      return toFlowNodes(storeNodes).map((node) => ({
+        ...node,
+        selected: selectedIds.has(node.id),
+      }))
+    })
   }, [storeNodes, setNodes])
 
   useEffect(() => {
-    setEdges(toFlowEdges(storeEdges))
-  }, [storeEdges, setEdges])
+    setEdges(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership')))
+  }, [storeEdges, showOwnershipEdges, setEdges])
+
+  // 레이아웃 트리거: 실제 측정된 노드 크기를 가져와 layoutNodes 호출
+  useEffect(() => {
+    if (layoutTrigger === 0) return
+    const rfNodes = getNodes()
+    const sizesMap = new Map<string, { width: number; height: number }>()
+    for (const n of rfNodes) {
+      if (n.measured?.width && n.measured?.height) {
+        sizesMap.set(n.id, { width: n.measured.width, height: n.measured.height })
+      }
+    }
+    useWorkflowStore.getState().layoutNodes(sizesMap.size > 0 ? sizesMap : undefined)
+  }, [layoutTrigger, getNodes])
 
   // Fit view after layout (skip initial render: fitViewTrigger === 0)
   useEffect(() => {
@@ -99,21 +130,22 @@ function CanvasInner() {
 
   const onNodeDragStop = useCallback(
     (_: unknown, node: Node) => {
+      const selectedNodes = getNodes().filter((currentNode) => currentNode.selected)
+
+      if (selectedNodes.length > 1) {
+        useWorkflowStore.getState().updateNodePositions(
+          selectedNodes.map((selectedNode) => ({
+            id: selectedNode.id,
+            position: selectedNode.position,
+          })),
+        )
+        return
+      }
+
       useWorkflowStore.getState().updateNodePosition(node.id, node.position)
     },
-    []
+    [getNodes]
   )
-
-  const onNodeClick = useCallback(
-    (_: unknown, node: Node) => {
-      useWorkflowStore.getState().selectNode(node.id)
-    },
-    []
-  )
-
-  const onPaneClick = useCallback(() => {
-    useWorkflowStore.getState().selectNode(null)
-  }, [])
 
   const onDrop = useCallback(
     (event: React.DragEvent) => {
@@ -141,8 +173,12 @@ function CanvasInner() {
 
   // Keyboard shortcuts: R=Role, C=Context, S=Step, D=Decision, O=Output, N=Note
   // Press key → ghost follows mouse → click to place, Escape to cancel
+  const GHOST_OFFSET_X = 75
+  const GHOST_OFFSET_Y = 20
+
   const containerRef = useRef<HTMLDivElement>(null)
   const [pendingNodeType, setPendingNodeType] = useState<NodeType | null>(null)
+  const [pendingConnectionSourceId, setPendingConnectionSourceId] = useState<string | null>(null)
   const [ghostPos, setGhostPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
 
   useEffect(() => {
@@ -153,7 +189,11 @@ function CanvasInner() {
     }
     const handler = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-      if (e.key === 'Escape' || e.key === 'ㅂ') { setPendingNodeType(null); return }
+      if (e.key === 'Escape' || e.key === 'ㅂ') {
+        setPendingNodeType(null)
+        setPendingConnectionSourceId(null)
+        return
+      }
       const type = keyMap[e.key.toLowerCase()] || keyMap[e.key]
       if (type) setPendingNodeType(type)
     }
@@ -161,22 +201,67 @@ function CanvasInner() {
     return () => window.removeEventListener('keydown', handler)
   }, [])
 
-  const onMouseMove = useCallback((e: React.MouseEvent) => {
-    if (pendingNodeType) setGhostPos({ x: e.clientX, y: e.clientY })
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (pendingNodeType) setGhostPos({ x: e.clientX, y: e.clientY })
+    }
+    window.addEventListener('mousemove', handler)
+    return () => window.removeEventListener('mousemove', handler)
   }, [pendingNodeType])
 
-  const GHOST_OFFSET_X = 75
-  const GHOST_OFFSET_Y = 20
+  const onNodeClick = useCallback(
+    (event: React.MouseEvent, node: Node) => {
+      if (pendingNodeType) return
 
-  const onCanvasClick = useCallback((e: React.MouseEvent) => {
-    if (!pendingNodeType) return
-    const position = screenToFlowPosition({
-      x: e.clientX - GHOST_OFFSET_X,
-      y: e.clientY - GHOST_OFFSET_Y,
-    })
-    useWorkflowStore.getState().addNode(pendingNodeType, position)
-    setPendingNodeType(null)
-  }, [pendingNodeType, screenToFlowPosition])
+      if (event.metaKey || event.ctrlKey) {
+        setPendingConnectionSourceId(null)
+        useWorkflowStore.getState().selectNode(node.id)
+        return
+      }
+
+      if (pendingConnectionSourceId) {
+        if (pendingConnectionSourceId === node.id) {
+          setPendingConnectionSourceId(null)
+          useWorkflowStore.getState().selectNode(node.id)
+          return
+        }
+
+        if (isValidConnection({ id: `click-${pendingConnectionSourceId}-${node.id}`, source: pendingConnectionSourceId, target: node.id })) {
+          useWorkflowStore.getState().addEdge(pendingConnectionSourceId, node.id)
+        }
+
+        setPendingConnectionSourceId(null)
+        useWorkflowStore.getState().selectNode(node.id)
+        return
+      }
+
+      setPendingConnectionSourceId(node.id)
+      useWorkflowStore.getState().selectNode(node.id)
+    },
+    [isValidConnection, pendingConnectionSourceId, pendingNodeType]
+  )
+
+  const onPaneClick = useCallback((event: React.MouseEvent) => {
+    if (pendingNodeType) {
+      const position = screenToFlowPosition({
+        x: event.clientX - GHOST_OFFSET_X,
+        y: event.clientY - GHOST_OFFSET_Y,
+      })
+      useWorkflowStore.getState().addNode(pendingNodeType, position)
+      setPendingNodeType(null)
+      return
+    }
+
+    if (pendingConnectionSourceId) {
+      setPendingConnectionSourceId(null)
+      useWorkflowStore.getState().selectNode(null)
+      setNodes((currentNodes) => currentNodes.map((node) => ({ ...node, selected: false })))
+      return
+    }
+
+    useWorkflowStore.getState().selectNode(null)
+    setNodes((currentNodes) => currentNodes.map((node) => ({ ...node, selected: false })))
+  }, [pendingConnectionSourceId, pendingNodeType, screenToFlowPosition, setNodes])
 
   const ghostConfig: Record<string, { tag: string; label: string; border: string; text: string; bg: string }> = {
     role: { tag: 'ROLE', label: 'Role', border: 'border-l-[--color-node-role]', text: 'text-[--color-node-role]', bg: '#1a1508' },
@@ -190,12 +275,10 @@ function CanvasInner() {
   return (
     <div
       ref={containerRef}
+      role="application"
+      aria-label="Workflow canvas"
       className="h-full w-full relative"
-      onDrop={onDrop}
-      onDragOver={onDragOver}
-      onMouseMove={onMouseMove}
-      onClick={onCanvasClick}
-      style={{ cursor: pendingNodeType ? 'crosshair' : undefined }}
+      style={{ cursor: pendingNodeType || pendingConnectionSourceId ? 'crosshair' : undefined }}
     >
       {/* Ghost node - mimics actual node appearance */}
       {pendingNodeType && (() => {
@@ -213,6 +296,11 @@ function CanvasInner() {
           </div>
         )
       })()}
+      {pendingConnectionSourceId && !pendingNodeType && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-sm border border-[--color-border] bg-[--color-surface-raised] text-[10px] text-[--color-text-secondary] font-medium tracking-wide">
+          대상 노드를 클릭하세요
+        </div>
+      )}
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -223,7 +311,12 @@ function CanvasInner() {
         onNodeDragStop={onNodeDragStop}
         onNodeClick={onNodeClick}
         onPaneClick={onPaneClick}
+        onDrop={onDrop}
+        onDragOver={onDragOver}
         nodeTypes={nodeTypes}
+        selectionOnDrag
+        selectionKeyCode={['Shift']}
+        multiSelectionKeyCode={['Meta', 'Control']}
         defaultViewport={{ x: 0, y: 0, zoom: 1 }}
         className="bg-[--color-surface]"
       >
@@ -246,6 +339,7 @@ function CanvasInner() {
           className="!bg-[#0c0c0e] !border-[--color-border-subtle] !rounded-sm"
         />
       </ReactFlow>
+      <style>{`.react-flow__nodesselection-rect { border-color: transparent !important; background: transparent !important; }`}</style>
     </div>
   )
 }

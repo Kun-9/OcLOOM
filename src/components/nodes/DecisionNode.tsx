@@ -1,8 +1,11 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 
-export function DecisionNode({ data }: NodeProps) {
+export function DecisionNode({ data, selected }: NodeProps) {
   return (
-    <div className="bg-[--color-surface-raised] border border-[--color-border] border-l-2 border-l-[--color-node-decision] rounded-sm px-3 py-2.5 min-w-[150px]">
+    <div
+      className="bg-[--color-surface-raised] border rounded-sm px-3 py-2.5 min-w-[150px] transition-colors"
+      style={{ borderColor: selected ? 'var(--color-node-decision)' : 'var(--color-border)', }}
+    >
       <Handle type="target" position={Position.Top} className="!bg-[--color-node-decision]" />
       <Handle type="source" position={Position.Bottom} id="true" className="!bg-[--color-node-step] !left-[30%]" />
       <Handle type="source" position={Position.Bottom} id="false" className="!bg-[--color-node-orchestrator] !left-[70%]" />

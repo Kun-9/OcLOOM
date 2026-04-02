@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo } from 'react'
 import { useWorkflowStore } from '../../store/workflowStore'
 import { generatePrompts } from '../../engine/promptGenerator'
 
@@ -9,13 +9,8 @@ export function PromptPreview() {
   const [copiedSource, setCopiedSource] = useState<string | null>(null)
 
   const prompts = useMemo(() => generatePrompts(nodes, edges), [nodes, edges])
-  const currentPrompt = prompts[activeTab] ?? null
-
-  useEffect(() => {
-    if (activeTab >= prompts.length && prompts.length > 0) {
-      setActiveTab(0)
-    }
-  }, [activeTab, prompts.length])
+  const safeActiveTab = activeTab < prompts.length ? activeTab : 0
+  const currentPrompt = prompts[safeActiveTab] ?? null
 
   const handleCopy = async () => {
     if (!currentPrompt) return
@@ -60,6 +55,7 @@ export function PromptPreview() {
   if (!isExpanded) {
     return (
       <button
+        type="button"
         onClick={() => setIsExpanded(true)}
         className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-[--color-surface-raised] border border-[--color-border] rounded-sm px-4 py-1.5 text-[11px] text-[--color-text-secondary] hover:bg-[--color-surface-overlay] z-10 font-medium tracking-wide transition-colors"
       >
@@ -76,19 +72,19 @@ export function PromptPreview() {
           Prompts <span className="text-[--color-text-muted] opacity-50">{prompts.length}</span>
         </span>
         <div className="flex items-center gap-1">
-          <button onClick={handleCopy} className="px-2 py-0.5 text-[10px] rounded-sm bg-[--color-accent] text-white font-medium tracking-wide hover:opacity-90 transition-opacity">
+          <button type="button" onClick={handleCopy} className="px-2 py-0.5 text-[10px] rounded-sm bg-[--color-accent] text-white font-medium tracking-wide hover:opacity-90 transition-opacity">
             {copiedSource === 'single' ? 'COPIED' : 'COPY'}
           </button>
-          <button onClick={handleCopyAll} className="px-2 py-0.5 text-[10px] rounded-sm bg-[--color-surface-overlay] text-[--color-text-secondary] font-medium tracking-wide hover:bg-[--color-border] transition-colors">
+          <button type="button" onClick={handleCopyAll} className="px-2 py-0.5 text-[10px] rounded-sm bg-[--color-surface-overlay] text-[--color-text-secondary] font-medium tracking-wide hover:bg-[--color-border] transition-colors">
             {copiedSource === 'all' ? 'COPIED' : 'ALL'}
           </button>
-          <button onClick={handleDownload} className="px-2 py-0.5 text-[10px] rounded-sm bg-[--color-surface-overlay] text-[--color-text-secondary] font-medium tracking-wide hover:bg-[--color-border] transition-colors">
+          <button type="button" onClick={handleDownload} className="px-2 py-0.5 text-[10px] rounded-sm bg-[--color-surface-overlay] text-[--color-text-secondary] font-medium tracking-wide hover:bg-[--color-border] transition-colors">
             DL
           </button>
-          <button onClick={handleDownloadAll} className="px-2 py-0.5 text-[10px] rounded-sm bg-[--color-surface-overlay] text-[--color-text-secondary] font-medium tracking-wide hover:bg-[--color-border] transition-colors">
+          <button type="button" onClick={handleDownloadAll} className="px-2 py-0.5 text-[10px] rounded-sm bg-[--color-surface-overlay] text-[--color-text-secondary] font-medium tracking-wide hover:bg-[--color-border] transition-colors">
             DL ALL
           </button>
-          <button onClick={() => setIsExpanded(false)} className="ml-1 text-[--color-text-muted] hover:text-[--color-text-secondary] text-sm leading-none transition-colors">
+          <button type="button" onClick={() => setIsExpanded(false)} className="ml-1 text-[--color-text-muted] hover:text-[--color-text-secondary] text-sm leading-none transition-colors">
             &times;
           </button>
         </div>
@@ -99,9 +95,10 @@ export function PromptPreview() {
         {prompts.map((p, i) => (
           <button
             key={p.id}
+            type="button"
             onClick={() => setActiveTab(i)}
             className={`px-3 py-1.5 text-[10px] font-medium tracking-wide uppercase border-b transition-colors whitespace-nowrap ${
-              i === activeTab
+                i === safeActiveTab
                 ? p.type === 'orchestrator'
                   ? 'border-[--color-node-orchestrator] text-[--color-node-orchestrator]'
                   : 'border-[--color-node-role] text-[--color-node-role]'

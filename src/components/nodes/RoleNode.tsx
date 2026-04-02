@@ -1,8 +1,11 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 
-export function RoleNode({ data }: NodeProps) {
+export function RoleNode({ data, selected }: NodeProps) {
   return (
-    <div className="bg-[--color-surface-raised] border border-[--color-border] border-l-2 border-l-[--color-node-role] rounded-sm px-3 py-2.5 min-w-[150px]">
+    <div
+      className="bg-[--color-surface-raised] border rounded-sm px-3 py-2.5 min-w-[150px] transition-colors"
+      style={{ borderColor: selected ? 'var(--color-node-role)' : 'var(--color-border)', }}
+    >
       <Handle type="target" position={Position.Top} className="!bg-[--color-node-role]" />
       <Handle type="source" position={Position.Bottom} className="!bg-[--color-node-role]" />
       <div className="flex items-center gap-2 mb-0.5">

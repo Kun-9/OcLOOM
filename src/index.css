@@ -31,6 +31,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+button, [role="button"] {
+  cursor: pointer;
+}
+
 /* Override React Flow built-in node styles */
 .react-flow__node-output {
   --xy-node-background-color: transparent !important;
@@ -112,6 +116,20 @@ body {
 .react-flow__node-step > div { background: #0c1610 !important; }
 .react-flow__node-decision > div { background: #18160a !important; }
 .react-flow__node-output > div { background: #14101a !important; }
+
+/* Remove ReactFlow default selected node styles */
+.react-flow__node.selected,
+.react-flow__node:focus,
+.react-flow__node:focus-visible {
+  outline: none;
+  box-shadow: none !important;
+}
+.react-flow__node {
+  --xy-node-boxshadow-selected: none !important;
+  --xy-node-boxshadow-selected-default: none !important;
+  --xy-node-boxshadow-hover: none !important;
+  --xy-node-boxshadow-hover-default: none !important;
+}
 
 /* Scrollbar styling */
 ::-webkit-scrollbar { width: 4px; height: 4px; }

@@ -16,14 +16,26 @@ function PropertyField({ label, value, onChange }: { label: string; value: strin
   )
 }
 
-export function PropertiesPanel() {
+interface PropertiesPanelProps {
+  onClose?: () => void
+}
+
+export function PropertiesPanel({ onClose }: PropertiesPanelProps) {
   const { nodes, selectedNodeId, updateNodeTitle, updateNodeProperties, removeNode } = useWorkflowStore()
   const node = nodes.find((n) => n.id === selectedNodeId)
 
   if (!node) {
     return (
-      <div className="w-64 bg-[--color-surface-raised] border-l border-[--color-border-subtle] p-4 flex items-center justify-center">
-        <p className="text-[--color-text-muted] text-xs">Select a node</p>
+      <div className="w-64 bg-[--color-surface-raised] border-l border-[--color-border-subtle] flex flex-col">
+        <div className="flex items-center justify-between px-3 py-2 border-b border-[--color-border-subtle]">
+          <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[--color-text-muted]">Properties</span>
+          {onClose && (
+            <button onClick={onClose} className="text-[--color-text-muted] hover:text-[--color-text-primary] transition-colors leading-none text-lg w-6 h-6 flex items-center justify-center rounded-sm hover:bg-[--color-surface-overlay]">×</button>
+          )}
+        </div>
+        <div className="flex-1 flex items-center justify-center">
+          <p className="text-[--color-text-muted] text-xs">Select a node</p>
+        </div>
       </div>
     )
   }
@@ -117,9 +129,14 @@ export function PropertiesPanel() {
     <div className="w-64 bg-[--color-surface-raised] border-l border-[--color-border-subtle] flex flex-col overflow-y-auto">
       <div className="flex items-center justify-between px-3 py-2 border-b border-[--color-border-subtle]">
         <span className={`text-[10px] font-mono font-semibold uppercase tracking-wider ${cfg.color}`}>{cfg.label}</span>
-        {node.type !== 'orchestrator' && (
-          <button onClick={() => removeNode(node.id)} className="text-[--color-text-muted] hover:text-[--color-node-orchestrator] text-[10px] uppercase tracking-wider transition-colors">Del</button>
-        )}
+        <div className="flex items-center gap-2">
+          {node.type !== 'orchestrator' && (
+            <button onClick={() => removeNode(node.id)} className="text-[--color-text-muted] hover:text-[--color-node-orchestrator] text-[10px] uppercase tracking-wider transition-colors">Del</button>
+          )}
+          {onClose && (
+            <button onClick={onClose} className="text-[--color-text-muted] hover:text-[--color-text-primary] transition-colors leading-none text-lg w-6 h-6 flex items-center justify-center rounded-sm hover:bg-[--color-surface-overlay]">×</button>
+          )}
+        </div>
       </div>
       <div className="p-3 flex flex-col gap-3">
         <div className="flex flex-col gap-1">
