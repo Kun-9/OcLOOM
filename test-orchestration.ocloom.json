@@ -1,0 +1,90 @@
+{
+  "name": "소설 집필 파이프라인",
+  "nodes": [
+    {
+      "id": "orchestrator",
+      "type": "orchestrator",
+      "title": "Orchestrator",
+      "description": "",
+      "properties": { "mission": "단편 소설 1편을 완성하는 전체 프로세스를 관리", "goal": "2000자 내외의 완성도 높은 단편 소설 산출" },
+      "position": { "x": 350, "y": 30 }
+    },
+    {
+      "id": "role-planner",
+      "type": "role",
+      "title": "Role",
+      "description": "",
+      "properties": { "persona": "소설 기획자", "expertise": "스토리 구조, 캐릭터 아크, 갈등 설계", "constraints": "장르: SF" },
+      "position": { "x": 150, "y": 150 }
+    },
+    {
+      "id": "ctx-theme",
+      "type": "context",
+      "title": "테마",
+      "description": "",
+      "properties": { "data": "인공지능과 인간의 공존에 대한 이야기", "source": "사용자 요청", "description": "" },
+      "position": { "x": 150, "y": 270 }
+    },
+    {
+      "id": "step-plot",
+      "type": "step",
+      "title": "플롯 설계",
+      "description": "",
+      "properties": { "action": "3막 구조로 플롯을 설계하라", "details": "발단-전개-위기-절정-결말 구조. 주인공의 내적 갈등 포함.", "perspective": "", "expectedOutput": "플롯 아웃라인 (5단계, 각 단계 2-3문장)" },
+      "position": { "x": 150, "y": 380 }
+    },
+    {
+      "id": "role-writer",
+      "type": "role",
+      "title": "Role",
+      "description": "",
+      "properties": { "persona": "소설 작가", "expertise": "문학적 표현, 대화 작성, 장면 묘사", "constraints": "문체: 간결하고 서정적" },
+      "position": { "x": 350, "y": 150 }
+    },
+    {
+      "id": "step-draft",
+      "type": "step",
+      "title": "초안 집필",
+      "description": "",
+      "properties": { "action": "플롯 아웃라인을 기반으로 소설 초안을 작성하라", "details": "각 장면에 감각적 묘사를 포함. 대화와 서술의 비율 6:4.", "perspective": "", "expectedOutput": "2000자 내외 소설 초안" },
+      "position": { "x": 350, "y": 270 }
+    },
+    {
+      "id": "role-editor",
+      "type": "role",
+      "title": "Role",
+      "description": "",
+      "properties": { "persona": "편집자", "expertise": "문법 교정, 구조 검토, 톤 일관성", "constraints": "독자 타겟: 20-30대" },
+      "position": { "x": 550, "y": 150 }
+    },
+    {
+      "id": "step-review",
+      "type": "step",
+      "title": "편집 리뷰",
+      "description": "",
+      "properties": { "action": "소설 초안을 편집 관점에서 리뷰하라", "details": "문법 오류, 서사 흐름, 캐릭터 일관성, 독자 몰입도를 점검.", "perspective": "편집자 관점", "expectedOutput": "수정 제안 목록 + 수정된 최종본" },
+      "position": { "x": 550, "y": 270 }
+    },
+    {
+      "id": "out-final",
+      "type": "output",
+      "title": "최종 산출물",
+      "description": "",
+      "properties": { "format": "완성된 단편 소설 (Markdown)", "tone": "서정적, 사색적", "length": "2000자" },
+      "position": { "x": 550, "y": 380 }
+    }
+  ],
+  "edges": [
+    { "id": "e-orch-planner", "source": "orchestrator", "target": "role-planner" },
+    { "id": "e-orch-writer", "source": "orchestrator", "target": "role-writer" },
+    { "id": "e-orch-editor", "source": "orchestrator", "target": "role-editor" },
+    { "id": "e-planner-ctx", "source": "role-planner", "target": "ctx-theme" },
+    { "id": "e-ctx-plot", "source": "ctx-theme", "target": "step-plot" },
+    { "id": "e-plot-writer", "source": "step-plot", "target": "role-writer" },
+    { "id": "e-writer-draft", "source": "role-writer", "target": "step-draft" },
+    { "id": "e-draft-editor", "source": "step-draft", "target": "role-editor" },
+    { "id": "e-editor-review", "source": "role-editor", "target": "step-review" },
+    { "id": "e-review-out", "source": "step-review", "target": "out-final" }
+  ],
+  "exportedAt": "2026-04-01T00:00:00.000Z"
+}
