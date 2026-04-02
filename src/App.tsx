@@ -1,11 +1,11 @@
-import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom'
+import { HashRouter, Routes, Route, NavLink } from 'react-router-dom'
 import { CanvasPage } from './pages/CanvasPage'
 import { SkillsPage } from './pages/SkillsPage'
 import { SettingsPage } from './pages/SettingsPage'
 
 function App() {
   return (
-    <BrowserRouter>
+    <HashRouter>
       <div className="h-screen flex flex-col bg-[--color-surface] text-[--color-text-primary]">
         <nav className="flex items-center gap-1 px-4 h-11 border-b border-[--color-border-subtle] bg-[--color-surface]">
           <span className="text-sm font-semibold tracking-tight mr-6 text-[--color-text-primary]">
@@ -29,7 +29,7 @@ function App() {
           </Routes>
         </main>
       </div>
-    </BrowserRouter>
+    </HashRouter>
   )
 }
 
