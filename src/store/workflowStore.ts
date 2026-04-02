@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import { createDefaultProperties } from '../types'
+import { autoLayout } from '../engine/autoLayout'
+import type { LayoutMode } from '../engine/autoLayout'
 import type { WorkflowNode, WorkflowEdge, NodeType, NodeProperties } from '../types'
 
 interface WorkflowState {
@@ -8,6 +10,8 @@ interface WorkflowState {
   selectedNodeId: string | null
   workflowName: string
   nodeCounter: number
+  fitViewTrigger: number
+  layoutMode: LayoutMode
 
   addNode: (type: NodeType, position: { x: number; y: number }) => void
   removeNode: (id: string) => void
@@ -20,6 +24,7 @@ interface WorkflowState {
   setWorkflowName: (name: string) => void
   clearWorkflow: () => void
   loadWorkflow: (nodes: WorkflowNode[], edges: WorkflowEdge[], name: string) => void
+  layoutNodes: () => void
 }
 
 const ORCHESTRATOR_NODE: WorkflowNode = {
@@ -37,6 +42,8 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
   selectedNodeId: null,
   workflowName: 'Untitled',
   nodeCounter: 0,
+  fitViewTrigger: 0,
+  layoutMode: 'bfs' as LayoutMode,
 
   addNode: (type, position) =>
     set((state) => {
@@ -109,4 +116,11 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
       selectedNodeId: null,
       workflowName: name,
     }),
+
+  layoutNodes: () =>
+    set((state) => ({
+      nodes: autoLayout(state.nodes, state.edges, state.layoutMode),
+      fitViewTrigger: state.fitViewTrigger + 1,
+      layoutMode: state.layoutMode === 'bfs' ? 'longest-path' : 'bfs',
+    })),
 }))

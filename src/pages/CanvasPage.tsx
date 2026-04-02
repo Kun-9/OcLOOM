@@ -7,7 +7,7 @@ import { apiClient } from '../api/client'
 import type { Skill } from '../types'
 
 function Toolbar() {
-  const { nodes, edges, workflowName, setWorkflowName, clearWorkflow, loadWorkflow } = useWorkflowStore()
+  const { nodes, edges, workflowName, setWorkflowName, clearWorkflow, loadWorkflow, layoutNodes, layoutMode } = useWorkflowStore()
 
   const handleSave = () => {
     const data = { name: workflowName, nodes, edges, exportedAt: new Date().toISOString() }
@@ -67,6 +67,9 @@ function Toolbar() {
       </button>
       <button onClick={handleSaveSkill} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] text-[--color-text-secondary] font-medium tracking-wide transition-colors">
         Save as Skill
+      </button>
+      <button onClick={layoutNodes} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] text-[--color-text-secondary] font-medium tracking-wide transition-colors">
+        {layoutMode === 'bfs' ? 'Align · BFS' : 'Align · 순서'}
       </button>
       <div className="flex-1" />
       <button onClick={clearWorkflow} className="px-2.5 py-1 text-[10px] rounded-sm bg-transparent hover:bg-[--color-node-orchestrator]/10 text-[--color-text-muted] hover:text-[--color-node-orchestrator] font-medium tracking-wide transition-colors">

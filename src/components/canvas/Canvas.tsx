@@ -60,7 +60,8 @@ function toFlowEdges(wfEdges: { id: string; source: string; target: string; labe
 function CanvasInner() {
   const storeNodes = useWorkflowStore((s) => s.nodes)
   const storeEdges = useWorkflowStore((s) => s.edges)
-  const { screenToFlowPosition } = useReactFlow()
+  const fitViewTrigger = useWorkflowStore((s) => s.fitViewTrigger)
+  const { screenToFlowPosition, fitView } = useReactFlow()
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(storeNodes))
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(toFlowEdges(storeEdges))
 
@@ -72,6 +73,12 @@ function CanvasInner() {
   useEffect(() => {
     setEdges(toFlowEdges(storeEdges))
   }, [storeEdges, setEdges])
+
+  // Fit view after layout (skip initial render: fitViewTrigger === 0)
+  useEffect(() => {
+    if (fitViewTrigger === 0) return
+    setTimeout(() => fitView({ padding: 0.15, duration: 300 }), 50)
+  }, [fitViewTrigger, fitView])
 
   // Use getState() for actions — no full-store subscription
   const onConnect = useCallback(
