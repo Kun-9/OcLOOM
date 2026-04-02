@@ -19,9 +19,6 @@ function Toolbar() {
     requestLayout,
     layoutMode,
     executionMode,
-    setExecutionMode,
-    showOwnershipEdges,
-    setShowOwnershipEdges,
   } = useWorkflowStore()
 
   const [showSaveSkillModal, setShowSaveSkillModal] = useState(false)
@@ -74,29 +71,13 @@ function Toolbar() {
         className="bg-[--color-surface] border border-[--color-border] rounded-sm px-2 py-1 text-xs text-[--color-text-primary] w-44 focus:outline-none focus:border-[--color-accent] font-sans transition-colors"
       />
       <button type="button" onClick={handleSave} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-accent] hover:opacity-90 text-white font-medium tracking-wide transition-opacity">
-        Save
+        Export
       </button>
       <button type="button" onClick={handleOpen} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] hover:text-[--color-text-primary] text-[--color-text-secondary] font-medium tracking-wide transition-colors">
-        Open
+        Import
       </button>
-      <div className="flex items-center gap-0.5 border border-[--color-border] rounded-sm overflow-hidden">
-        <button
-          type="button"
-          onClick={() => setExecutionMode('claude-team')}
-          className={`px-2 py-1 text-[10px] font-medium tracking-wide transition-colors ${executionMode === 'claude-team' ? 'bg-[--color-accent] text-white' : 'bg-[--color-surface-overlay] text-[--color-text-muted] hover:bg-[--color-border]'}`}
-        >
-          team
-        </button>
-        <button
-          type="button"
-          onClick={() => setExecutionMode('sub-agent')}
-          className={`px-2 py-1 text-[10px] font-medium tracking-wide transition-colors ${executionMode === 'sub-agent' ? 'bg-[--color-accent] text-white' : 'bg-[--color-surface-overlay] text-[--color-text-muted] hover:bg-[--color-border]'}`}
-        >
-          sub-agent
-        </button>
-      </div>
       <button type="button" onClick={() => setShowSaveSkillModal(true)} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] hover:text-[--color-text-primary] text-[--color-text-secondary] font-medium tracking-wide transition-colors">
-        Save as Skill
+        Save
       </button>
       {showSaveSkillModal && (
         <SaveSkillModal
@@ -107,17 +88,82 @@ function Toolbar() {
       <button type="button" onClick={requestLayout} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] hover:text-[--color-text-primary] text-[--color-text-secondary] font-medium tracking-wide transition-colors">
         {layoutMode === 'bfs' ? 'Align · BFS' : 'Align · 순서'}
       </button>
-      <button
-        type="button"
-        onClick={() => setShowOwnershipEdges(!showOwnershipEdges)}
-        className={`px-2.5 py-1 text-[10px] rounded-sm font-medium tracking-wide transition-colors ${showOwnershipEdges ? 'bg-[--color-node-orchestrator]/15 text-[--color-node-orchestrator] hover:bg-[--color-node-orchestrator]/25' : 'bg-[--color-surface-overlay] text-[--color-text-muted] hover:bg-[--color-border] hover:text-[--color-text-secondary]'}`}
-      >
-        Ownership {showOwnershipEdges ? 'ON' : 'OFF'}
-      </button>
       <div className="flex-1" />
       <button type="button" onClick={clearWorkflow} className="px-2.5 py-1 text-[10px] rounded-sm bg-transparent hover:bg-[--color-node-orchestrator]/10 text-[--color-text-muted] hover:text-[--color-node-orchestrator] font-medium tracking-wide transition-colors">
         Clear
       </button>
+    </div>
+  )
+}
+
+function StatusBar() {
+  const {
+    nodes,
+    edges,
+    canUndo,
+    executionMode,
+    setExecutionMode,
+    showOwnershipEdges,
+    setShowOwnershipEdges,
+  } = useWorkflowStore()
+
+  const isTeamMode = executionMode === 'claude-team'
+
+  return (
+    <div className="flex items-center justify-between px-3 h-7 bg-[--color-surface-raised] border-t border-[--color-border-subtle] shrink-0">
+      {/* 좌측: 읽기 전용 상태 */}
+      <div className="flex items-center gap-2 text-[9px] font-mono text-[--color-text-muted] tracking-wide select-none">
+        <span>{nodes.length} nodes</span>
+        <span className="opacity-30">·</span>
+        <span>{edges.length} edges</span>
+        <span className="opacity-30">·</span>
+        <span className={canUndo ? 'text-[--color-text-secondary]' : 'opacity-30'}>
+          undo {canUndo ? '↩' : '—'}
+        </span>
+      </div>
+
+      {/* 우측: 설정 상태 토글 */}
+      <div className="flex items-center gap-3 text-[9px] font-mono tracking-wide select-none">
+        {/* Ownership: 색상 점 + 텍스트 */}
+        <button
+          type="button"
+          onClick={() => setShowOwnershipEdges(!showOwnershipEdges)}
+          className="flex items-center gap-1 transition-colors"
+        >
+          <span className={`w-1.5 h-1.5 rounded-full transition-colors ${showOwnershipEdges ? 'bg-[--color-node-orchestrator]' : 'bg-[--color-border]'}`} />
+          <span className={`transition-colors ${showOwnershipEdges ? 'text-[--color-node-orchestrator]' : 'text-[--color-text-muted]'}`}>
+            ownership
+          </span>
+        </button>
+
+        <span className="opacity-20">|</span>
+
+        {/* Team: 텍스트 + 스위치 (배지 없음, 색상으로만 구분) */}
+        <div className="flex items-center gap-1.5">
+          <span
+            className="transition-colors"
+            style={{ color: isTeamMode ? 'var(--color-node-step)' : 'var(--color-text-muted)' }}
+          >
+            team
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isTeamMode}
+            aria-label="Team mode"
+            onClick={() => setExecutionMode(isTeamMode ? 'sub-agent' : 'claude-team')}
+            className="relative inline-flex h-3 w-6 items-center rounded-full border transition-all"
+            style={isTeamMode
+              ? { borderColor: 'var(--color-node-step)', backgroundColor: 'var(--color-node-step)' }
+              : { borderColor: 'var(--color-text-secondary)', backgroundColor: 'var(--color-surface-overlay)' }}
+          >
+            <span
+              className={`inline-block h-2 w-2 rounded-full transition-transform ${isTeamMode ? 'translate-x-3.5' : 'translate-x-0.5'}`}
+              style={{ backgroundColor: isTeamMode ? 'white' : 'var(--color-text-secondary)' }}
+            />
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
@@ -169,6 +215,7 @@ export function CanvasPage() {
           </button>
         )}
       </div>
+      <StatusBar />
     </div>
   )
 }
