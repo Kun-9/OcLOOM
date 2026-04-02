@@ -17,7 +17,11 @@ describe('workflowStore', () => {
       edges: [],
       selectedNodeId: null,
       workflowName: 'Untitled',
+      showOwnershipEdges: false,
       nodeCounter: 0,
+      fitViewTrigger: 0,
+      layoutTrigger: 0,
+      layoutMode: 'bfs',
     })
   })
 
@@ -26,15 +30,25 @@ describe('workflowStore', () => {
     expect(nodes).toHaveLength(1)
     expect(nodes[0].type).toBe('orchestrator')
     expect(nodes[0].id).toBe('orchestrator')
+    expect(useWorkflowStore.getState().showOwnershipEdges).toBe(false)
+  })
+
+  it('toggles ownership edge visibility state', () => {
+    useWorkflowStore.getState().setShowOwnershipEdges(true)
+    expect(useWorkflowStore.getState().showOwnershipEdges).toBe(true)
+
+    useWorkflowStore.getState().setShowOwnershipEdges(false)
+    expect(useWorkflowStore.getState().showOwnershipEdges).toBe(false)
   })
 
   it('adds a role node', () => {
     const { addNode } = useWorkflowStore.getState()
     addNode('role', { x: 100, y: 200 })
-    const { nodes } = useWorkflowStore.getState()
+    const { nodes, edges } = useWorkflowStore.getState()
     const roleNodes = nodes.filter((n) => n.type === 'role')
     expect(roleNodes).toHaveLength(1)
     expect(roleNodes[0].position).toEqual({ x: 100, y: 200 })
+    expect(edges.find((edge) => edge.source === 'orchestrator' && edge.target === roleNodes[0].id)?.kind).toBe('ownership')
   })
 
   it('allows multiple role nodes', () => {
@@ -42,8 +56,9 @@ describe('workflowStore', () => {
     addNode('role', { x: 0, y: 0 })
     addNode('role', { x: 100, y: 0 })
     addNode('role', { x: 200, y: 0 })
-    const { nodes } = useWorkflowStore.getState()
+    const { nodes, edges } = useWorkflowStore.getState()
     expect(nodes.filter((n) => n.type === 'role')).toHaveLength(3)
+    expect(edges.filter((edge) => edge.kind === 'ownership')).toHaveLength(3)
   })
 
   it('role node gets title Role', () => {
@@ -93,7 +108,7 @@ describe('workflowStore', () => {
     const roleNode = nodes.find((n) => n.type === 'role')!
     updateNodeProperties(roleNode.id, { persona: 'Tester', expertise: '', constraints: '' })
     const updated = useWorkflowStore.getState().nodes.find((n) => n.type === 'role')!
-    expect((updated.properties as any).persona).toBe('Tester')
+    expect((updated.properties as { persona: string }).persona).toBe('Tester')
   })
 
   it('adds and removes edges', () => {
@@ -105,11 +120,22 @@ describe('workflowStore', () => {
     const stepNode = nodes.find((n) => n.type === 'step')!
     addEdge(roleNode.id, stepNode.id)
 
-    expect(useWorkflowStore.getState().edges).toHaveLength(1)
+    expect(useWorkflowStore.getState().edges).toHaveLength(2)
+    expect(useWorkflowStore.getState().edges.find((edge) => edge.source === roleNode.id && edge.target === stepNode.id)?.kind).toBe('execution')
 
     const { removeEdge } = useWorkflowStore.getState()
-    removeEdge(useWorkflowStore.getState().edges[0].id)
-    expect(useWorkflowStore.getState().edges).toHaveLength(0)
+    removeEdge(useWorkflowStore.getState().edges.find((edge) => edge.source === roleNode.id && edge.target === stepNode.id)!.id)
+    expect(useWorkflowStore.getState().edges).toHaveLength(1)
+  })
+
+  it('creates orchestrator to role edges as ownership', () => {
+    const { addNode } = useWorkflowStore.getState()
+    addNode('role', { x: 0, y: 0 })
+
+    const roleNode = useWorkflowStore.getState().nodes.find((n) => n.type === 'role')!
+    useWorkflowStore.getState().addEdge('orchestrator', roleNode.id)
+
+    expect(useWorkflowStore.getState().edges[0].kind).toBe('ownership')
   })
 
   it('selects and deselects nodes', () => {
@@ -175,6 +201,76 @@ describe('workflowStore', () => {
     useWorkflowStore.getState().loadWorkflow(externalNodes, [], 'Loaded')
     const state = useWorkflowStore.getState()
     expect(state.nodes.filter((n) => n.type === 'orchestrator')).toHaveLength(1)
-    expect((state.nodes.find((n) => n.type === 'orchestrator')!.properties as any).mission).toBe('Build API')
+    expect((state.nodes.find((n) => n.type === 'orchestrator')!.properties as { mission: string }).mission).toBe('Build API')
+    expect(state.edges.find((edge) => edge.source === 'orchestrator' && edge.target === 'node-1')?.kind).toBe('ownership')
+  })
+
+  it('normalizes legacy orchestrator to role edges on load', () => {
+    const externalNodes = [
+      {
+        id: 'orchestrator',
+        type: 'orchestrator' as const,
+        title: 'Orchestrator',
+        description: '',
+        properties: { mission: '', goal: '' },
+        position: { x: 300, y: 30 },
+      },
+      {
+        id: 'role-1',
+        type: 'role' as const,
+        title: 'Planner',
+        description: '',
+        properties: { persona: '', expertise: '', constraints: '' },
+        position: { x: 0, y: 100 },
+      },
+      {
+        id: 'step-1',
+        type: 'step' as const,
+        title: 'Plan',
+        description: '',
+        properties: { action: '', details: '', perspective: '', expectedOutput: '' },
+        position: { x: 0, y: 200 },
+      },
+    ]
+
+    useWorkflowStore.getState().loadWorkflow(
+      externalNodes,
+      [
+        { id: 'edge-orchestrator-role-1', source: 'orchestrator', target: 'role-1' },
+        { id: 'edge-role-1-step-1', source: 'role-1', target: 'step-1' },
+      ],
+      'Legacy',
+    )
+
+    const state = useWorkflowStore.getState()
+    expect(state.edges.find((edge) => edge.target === 'role-1')?.kind).toBe('ownership')
+    expect(state.edges.find((edge) => edge.target === 'step-1')?.kind).toBe('execution')
+  })
+
+  it('backfills missing ownership edges for loaded roles', () => {
+    useWorkflowStore.getState().loadWorkflow(
+      [
+        {
+          id: 'orchestrator',
+          type: 'orchestrator' as const,
+          title: 'Orchestrator',
+          description: '',
+          properties: { mission: '', goal: '' },
+          position: { x: 300, y: 30 },
+        },
+        {
+          id: 'role-2',
+          type: 'role' as const,
+          title: 'QA',
+          description: '',
+          properties: { persona: '', expertise: '', constraints: '' },
+          position: { x: 0, y: 100 },
+        },
+      ],
+      [],
+      'Backfill',
+    )
+
+    expect(useWorkflowStore.getState().edges.find((edge) => edge.source === 'orchestrator' && edge.target === 'role-2')?.kind).toBe('ownership')
   })
 })

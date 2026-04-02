@@ -78,9 +78,14 @@ export function parseMarkdownToWorkflow(markdown: string): ParseResult {
       })
 
       // Connect orchestrator to role
-      if (orchestratorId) {
-        edges.push({ id: `edge-${orchestratorId}-${roleId}`, source: orchestratorId, target: roleId })
-      }
+        if (orchestratorId) {
+          edges.push({
+            id: `edge-${orchestratorId}-${roleId}`,
+            source: orchestratorId,
+            target: roleId,
+            kind: 'ownership',
+          })
+        }
 
       let lastNodeId = roleId
       let row = 1
@@ -109,7 +114,7 @@ export function parseMarkdownToWorkflow(markdown: string): ParseResult {
             } as ContextProperties,
             position: { x: roleX, y: 180 + row * rowHeight },
           })
-          edges.push({ id: `edge-${lastNodeId}-${ctxId}`, source: lastNodeId, target: ctxId })
+          edges.push({ id: `edge-${lastNodeId}-${ctxId}`, source: lastNodeId, target: ctxId, kind: 'execution' })
           lastNodeId = ctxId
           row++
         }
@@ -135,7 +140,7 @@ export function parseMarkdownToWorkflow(markdown: string): ParseResult {
             properties: { action, details, perspective } as StepProperties,
             position: { x: roleX, y: 180 + row * rowHeight },
           })
-          edges.push({ id: `edge-${lastNodeId}-${stepId}`, source: lastNodeId, target: stepId })
+          edges.push({ id: `edge-${lastNodeId}-${stepId}`, source: lastNodeId, target: stepId, kind: 'execution' })
           lastNodeId = stepId
           row++
         }
@@ -164,7 +169,7 @@ export function parseMarkdownToWorkflow(markdown: string): ParseResult {
             } as DecisionProperties,
             position: { x: roleX, y: 180 + row * rowHeight },
           })
-          edges.push({ id: `edge-${lastNodeId}-${decId}`, source: lastNodeId, target: decId })
+          edges.push({ id: `edge-${lastNodeId}-${decId}`, source: lastNodeId, target: decId, kind: 'execution' })
           lastNodeId = decId
           row++
         }
@@ -187,7 +192,7 @@ export function parseMarkdownToWorkflow(markdown: string): ParseResult {
             properties: { format, tone, length } as OutputProperties,
             position: { x: roleX, y: 180 + row * rowHeight },
           })
-          edges.push({ id: `edge-${lastNodeId}-${outId}`, source: lastNodeId, target: outId })
+           edges.push({ id: `edge-${lastNodeId}-${outId}`, source: lastNodeId, target: outId, kind: 'execution' })
           row++
         }
       }

@@ -1,3 +1,4 @@
+import { normalizeWorkflowEdges } from '../types'
 import type { WorkflowNode, WorkflowEdge, OrchestratorProperties, RoleProperties, ContextProperties, StepProperties, DecisionProperties, OutputProperties } from '../types'
 import { topologicalSort } from './topologicalSort'
 
@@ -48,29 +49,37 @@ export function generatePrompts(nodes: WorkflowNode[], edges: WorkflowEdge[]): G
   const activeNodes = nodes.filter((n) => n.type !== 'note')
   if (activeNodes.length === 0) return []
 
+  const nodeMap = new Map(activeNodes.map((n) => [n.id, n]))
   const nodeIds = activeNodes.map((n) => n.id)
-  const activeEdges = edges.filter((e) => nodeIds.includes(e.source) && nodeIds.includes(e.target))
+  const activeEdges = normalizeWorkflowEdges(
+    edges.filter((e) => nodeIds.includes(e.source) && nodeIds.includes(e.target)),
+    activeNodes,
+  )
+  const executionEdges = activeEdges.filter((edge) => edge.kind === 'execution')
+  const ownershipEdges = activeEdges.filter((edge) => edge.kind === 'ownership')
 
-  const { sorted, hasCycle } = topologicalSort(nodeIds, activeEdges)
+  const { sorted, hasCycle } = topologicalSort(nodeIds, executionEdges)
   if (hasCycle) {
     return [{ id: 'error', label: 'Error', type: 'orchestrator', content: '⚠️ Error: Workflow contains a cycle. Please remove circular connections.' }]
   }
 
-  const nodeMap = new Map(activeNodes.map((n) => [n.id, n]))
-  const adjacency = buildAdjacency(activeEdges)
-  const reverseAdj = buildReverseAdjacency(activeEdges)
+  const adjacency = buildAdjacency(executionEdges)
+  const reverseAdj = buildReverseAdjacency(executionEdges)
 
   const results: GeneratedPrompt[] = []
 
   const orchestratorNode = activeNodes.find((n) => n.type === 'orchestrator')
-  const roleNodes = sorted.map((id) => nodeMap.get(id)!).filter((n) => n.type === 'role')
+  const sortedNodes = sorted
+    .map((id) => nodeMap.get(id))
+    .filter((node): node is WorkflowNode => !!node)
+  const roleNodes = getOwnedRoleNodes(orchestratorNode, sortedNodes, ownershipEdges)
   const roleIds = new Set(roleNodes.map((r) => r.id))
 
   // Build unique names for roles with duplicate personas
   const uniqueNames = buildUniqueRoleNames(roleNodes)
 
   // Detect inter-role dependencies (using unique names)
-  const roleFlow = detectRoleFlow(roleNodes, adjacency, reverseAdj, nodeMap, roleIds, uniqueNames)
+  const roleFlow = detectRoleFlow(roleNodes, adjacency, nodeMap, roleIds, uniqueNames)
 
   // Generate orchestrator prompt
   if (orchestratorNode) {
@@ -107,10 +116,29 @@ interface RoleFlowInfo {
   downstreamRoles: { id: string; title: string }[]
 }
 
+function getOwnedRoleNodes(
+  orchestratorNode: WorkflowNode | undefined,
+  sortedNodes: WorkflowNode[],
+  ownershipEdges: WorkflowEdge[],
+): WorkflowNode[] {
+  const sortedRoles = sortedNodes.filter((node) => node.type === 'role')
+
+  if (!orchestratorNode) return sortedRoles
+
+  const ownedRoleIds = new Set(
+    ownershipEdges
+      .filter((edge) => edge.source === orchestratorNode.id)
+      .map((edge) => edge.target),
+  )
+
+  return ownedRoleIds.size > 0
+    ? sortedRoles.filter((role) => ownedRoleIds.has(role.id))
+    : sortedRoles
+}
+
 function detectRoleFlow(
   roleNodes: WorkflowNode[],
   adjacency: Map<string, string[]>,
-  _reverseAdj: Map<string, string[]>,
   nodeMap: Map<string, WorkflowNode>,
   roleIds: Set<string>,
   unames: Map<string, string>
@@ -208,6 +236,7 @@ function buildOrchestratorPrompt(
 
     L.push('')
     L.push('<rules>')
+    L.push('- Team membership defines ownership only; it does not imply execution order.')
     L.push('- Execute agents in the flow order above.')
     L.push('- Each agent receives the previous agent\'s output as input context.')
     L.push('- Parallel branches execute concurrently; merge points wait for all inputs.')

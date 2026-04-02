@@ -13,8 +13,8 @@ Coordinate the team review
     const { nodes } = parseMarkdownToWorkflow(md)
     const orch = nodes.find((n) => n.type === 'orchestrator')
     expect(orch).toBeTruthy()
-    expect((orch!.properties as any).mission).toContain('Coordinate the team review')
-    expect((orch!.properties as any).goal).toBe('Find all issues')
+    expect((orch!.properties as { mission: string; goal: string }).mission).toContain('Coordinate the team review')
+    expect((orch!.properties as { mission: string; goal: string }).goal).toBe('Find all issues')
   })
 
   it('parses role with steps', () => {
@@ -43,15 +43,17 @@ Review
     const role = nodes.find((n) => n.type === 'role')
     expect(role).toBeTruthy()
     expect(role!.title).toBe('Security Expert')
-    expect((role!.properties as any).persona).toBe('Security analyst')
+    expect((role!.properties as { persona: string }).persona).toBe('Security analyst')
 
     const steps = nodes.filter((n) => n.type === 'step')
     expect(steps).toHaveLength(2)
     expect(steps[0].title).toBe('Check SQL Injection')
-    expect((steps[0].properties as any).action).toContain('Scan all query parameters')
+    expect((steps[0].properties as { action: string }).action).toContain('Scan all query parameters')
 
     // Edges should connect: orch -> role -> step1 -> step2
     expect(edges.length).toBeGreaterThanOrEqual(3)
+    expect(edges.find((edge) => edge.source.includes('imported') && edge.target === role!.id)?.kind).toBe('ownership')
+    expect(edges.find((edge) => edge.target === steps[0].id)?.kind).toBe('execution')
   })
 
   it('parses context nodes', () => {
@@ -80,7 +82,7 @@ Q4 revenue data
     const ctx = nodes.find((n) => n.type === 'context')
     expect(ctx).toBeTruthy()
     expect(ctx!.title).toBe('Sales Report')
-    expect((ctx!.properties as any).source).toBe('Database')
+    expect((ctx!.properties as { source: string }).source).toBe('Database')
   })
 
   it('parses output requirements', () => {
@@ -108,8 +110,8 @@ Write
     const { nodes } = parseMarkdownToWorkflow(md)
     const output = nodes.find((n) => n.type === 'output')
     expect(output).toBeTruthy()
-    expect((output!.properties as any).format).toBe('Markdown')
-    expect((output!.properties as any).tone).toBe('Professional')
+    expect((output!.properties as { format: string }).format).toBe('Markdown')
+    expect((output!.properties as { tone: string }).tone).toBe('Professional')
   })
 
   it('parses multiple roles in parallel', () => {

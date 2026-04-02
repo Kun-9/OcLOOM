@@ -1,4 +1,5 @@
 export type NodeType = 'orchestrator' | 'role' | 'context' | 'step' | 'decision' | 'output' | 'note'
+export type WorkflowEdgeKind = 'ownership' | 'execution'
 
 export interface OrchestratorProperties {
   mission: string
@@ -62,7 +63,33 @@ export interface WorkflowEdge {
   id: string
   source: string
   target: string
+  kind?: WorkflowEdgeKind
   label?: string
+}
+
+export function inferWorkflowEdgeKind(
+  edge: Pick<WorkflowEdge, 'source' | 'target'>,
+  nodes: WorkflowNode[],
+): WorkflowEdgeKind {
+  const sourceNode = nodes.find((node) => node.id === edge.source)
+  const targetNode = nodes.find((node) => node.id === edge.target)
+
+  if (sourceNode?.type === 'orchestrator' && targetNode?.type === 'role') {
+    return 'ownership'
+  }
+
+  return 'execution'
+}
+
+export function normalizeWorkflowEdge(edge: WorkflowEdge, nodes: WorkflowNode[]): WorkflowEdge {
+  return {
+    ...edge,
+    kind: edge.kind ?? inferWorkflowEdgeKind(edge, nodes),
+  }
+}
+
+export function normalizeWorkflowEdges(edges: WorkflowEdge[], nodes: WorkflowNode[]): WorkflowEdge[] {
+  return edges.map((edge) => normalizeWorkflowEdge(edge, nodes))
 }
 
 export interface Workflow {
@@ -75,11 +102,14 @@ export interface Workflow {
   updatedAt: string
 }
 
+export type ExecutionMode = 'claude-team' | 'sub-agent'
+
 export interface Skill {
   id: string
   name: string
   description: string
   category: string
+  executionMode: ExecutionMode
   workflow: Workflow
   createdAt: string
 }

@@ -158,4 +158,48 @@ describe('generatePrompts', () => {
     expect(writerPrompt.content).toContain('Markdown')
     expect(writerPrompt.content).toContain('Clear')
   })
+
+  it('separates ownership from execution flow', () => {
+    const nodes: WorkflowNode[] = [
+      makeNode({ id: 'orch', type: 'orchestrator', title: 'PM', properties: { mission: 'Ship feature', goal: '' } }),
+      makeNode({ id: 'planner', type: 'role', title: 'Planner', properties: { persona: 'Planner', expertise: '', constraints: '' } }),
+      makeNode({ id: 'writer', type: 'role', title: 'Writer', properties: { persona: 'Writer', expertise: '', constraints: '' } }),
+      makeNode({ id: 'plan-step', type: 'step', title: 'Plan', properties: { action: 'Create plan', details: '', perspective: '', expectedOutput: 'Plan draft' } }),
+      makeNode({ id: 'write-step', type: 'step', title: 'Write', properties: { action: 'Draft response', details: '', perspective: '', expectedOutput: 'Final draft' } }),
+    ]
+
+    const edges: WorkflowEdge[] = [
+      { id: 'e1', source: 'orch', target: 'planner', kind: 'ownership' },
+      { id: 'e2', source: 'orch', target: 'writer', kind: 'ownership' },
+      { id: 'e3', source: 'planner', target: 'plan-step', kind: 'execution' },
+      { id: 'e4', source: 'plan-step', target: 'writer', kind: 'execution' },
+      { id: 'e5', source: 'writer', target: 'write-step', kind: 'execution' },
+    ]
+
+    const result = generatePrompts(nodes, edges)
+    const orchPrompt = result.find((p) => p.type === 'orchestrator')!
+    const writerPrompt = result.find((p) => p.label === 'Writer')!
+
+    expect(orchPrompt.content).toContain('<team>')
+    expect(orchPrompt.content).toContain('<execution_flow>')
+    expect(orchPrompt.content).toContain('<edge from="Planner" to="Writer" />')
+    expect(orchPrompt.content).toContain('Team membership defines ownership only')
+    expect(writerPrompt.content).toContain('<input_dependencies>')
+    expect(writerPrompt.content).toContain("{{Paste Planner's output here}}")
+  })
+
+  it('normalizes legacy ownership edges without kind', () => {
+    const nodes: WorkflowNode[] = [
+      makeNode({ id: 'orch', type: 'orchestrator', title: 'PM', properties: { mission: 'Review', goal: '' } }),
+      makeNode({ id: 'reviewer', type: 'role', title: 'Reviewer', properties: { persona: 'Reviewer', expertise: '', constraints: '' } }),
+      makeNode({ id: 'step-1', type: 'step', title: 'Inspect', properties: { action: 'Inspect code', details: '', perspective: '', expectedOutput: '' } }),
+    ]
+    const edges: WorkflowEdge[] = [
+      { id: 'e1', source: 'orch', target: 'reviewer' },
+      { id: 'e2', source: 'reviewer', target: 'step-1' },
+    ]
+
+    const result = generatePrompts(nodes, edges)
+    expect(result.find((p) => p.label === 'Reviewer')?.content).toContain('Inspect code')
+  })
 })
