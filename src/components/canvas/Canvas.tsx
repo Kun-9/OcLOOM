@@ -93,6 +93,17 @@ function toFlowEdges(wfEdges: WorkflowEdge[]): Edge[] {
   })
 }
 
+function getClientPosition(event: MouseEvent | TouchEvent | React.MouseEvent | null): { x: number; y: number } | null {
+  if (!event) return null
+
+  if ('touches' in event) {
+    const touch = event.touches[0] ?? event.changedTouches[0]
+    return touch ? { x: touch.clientX, y: touch.clientY } : null
+  }
+
+  return { x: event.clientX, y: event.clientY }
+}
+
 /** 엣지 추가 시 사이클 발생 여부를 확인하여 feedback kind 자동 결정 */
 function resolveEdgeKind(source: string, target: string): 'feedback' | undefined {
   const { nodes: storeNodes, edges: storeEdges } = useWorkflowStore.getState()
@@ -229,6 +240,20 @@ function CanvasInner() {
   const [pendingNodeType, setPendingNodeType] = useState<NodeType | null>(null)
   const [pendingConnectionSourceId, setPendingConnectionSourceId] = useState<string | null>(null)
   const [ghostPos, setGhostPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
+  const lastPointerPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
+
+  const syncGhostPos = useCallback((nextPos: { x: number; y: number }) => {
+    lastPointerPosRef.current = nextPos
+    setGhostPos((currentPos) => (
+      currentPos.x === nextPos.x && currentPos.y === nextPos.y ? currentPos : nextPos
+    ))
+  }, [])
+
+  const updateGhostPosFromEvent = useCallback((event: MouseEvent | TouchEvent | React.MouseEvent | null) => {
+    const nextPos = getClientPosition(event)
+    if (!nextPos) return
+    syncGhostPos(nextPos)
+  }, [syncGhostPos])
 
   useEffect(() => {
     // Map both English and Korean (한글) keyboard layouts
@@ -260,12 +285,28 @@ function CanvasInner() {
   }, [])
 
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (pendingNodeType) setGhostPos({ x: e.clientX, y: e.clientY })
-    }
+    const handler = (e: MouseEvent) => updateGhostPosFromEvent(e)
     window.addEventListener('mousemove', handler)
     return () => window.removeEventListener('mousemove', handler)
-  }, [pendingNodeType])
+  }, [updateGhostPosFromEvent])
+
+  const onPaneMouseMove = useCallback((event: React.MouseEvent) => {
+    updateGhostPosFromEvent(event)
+  }, [updateGhostPosFromEvent])
+
+  const onMove = useCallback((event: MouseEvent | TouchEvent | null) => {
+    const nextPos = getClientPosition(event) ?? lastPointerPosRef.current
+    syncGhostPos(nextPos)
+  }, [syncGhostPos])
+
+  const onNodesDelete = useCallback(
+    (deletedNodes: Node[]) => {
+      for (const node of deletedNodes) {
+        useWorkflowStore.getState().removeNode(node.id)
+      }
+    },
+    []
+  )
 
   const onNodeClick = useCallback(
     (event: React.MouseEvent, node: Node) => {
@@ -368,10 +409,13 @@ function CanvasInner() {
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
         isValidConnection={isValidConnection}
+        onNodesDelete={onNodesDelete}
         onNodeDragStop={onNodeDragStop}
         onNodeClick={onNodeClick}
         onEdgeClick={onEdgeClick}
+        onMove={onMove}
         onPaneClick={onPaneClick}
+        onPaneMouseMove={onPaneMouseMove}
         onDrop={onDrop}
         onDragOver={onDragOver}
         nodeTypes={nodeTypes}

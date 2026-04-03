@@ -48,15 +48,17 @@ function Toolbar() {
     URL.revokeObjectURL(url)
   }
 
-  const handleExportPrompts = () => {
+  const handleExportPrompts = (format: 'md' | 'json') => {
     const prompts = generatePrompts(nodes, edges)
     if (!prompts.length) return
     const slug = workflowName.toLowerCase().replace(/\s+/g, '-') || 'prompts'
-    const content = prompts.map((p) => `# ${p.label}\n\n${p.content}`).join('\n\n---\n\n')
-    const url = URL.createObjectURL(new Blob([content], { type: 'text/markdown' }))
+    const [content, filename, mime] = format === 'md'
+      ? [prompts.map((p) => `# ${p.label}\n\n${p.content}`).join('\n\n---\n\n'), `${slug}-prompts.md`, 'text/markdown']
+      : [JSON.stringify(prompts.map((p) => ({ label: p.label, content: p.content })), null, 2), `${slug}-prompts.json`, 'application/json']
+    const url = URL.createObjectURL(new Blob([content], { type: mime }))
     const a = document.createElement('a')
     a.href = url
-    a.download = `${slug}-prompts.md`
+    a.download = filename
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -117,10 +119,17 @@ function Toolbar() {
             <div className="border-t border-[--color-border-subtle]" />
             <button
               type="button"
-              onClick={() => { handleExportPrompts(); setExportOpen(false) }}
+              onClick={() => { handleExportPrompts('md'); setExportOpen(false) }}
               className="w-full px-3 py-1.5 text-[10px] text-left text-[--color-text-secondary] hover:bg-[--color-surface-overlay] transition-colors font-medium tracking-wide"
             >
               Prompts .md
+            </button>
+            <button
+              type="button"
+              onClick={() => { handleExportPrompts('json'); setExportOpen(false) }}
+              className="w-full px-3 py-1.5 text-[10px] text-left text-[--color-text-secondary] hover:bg-[--color-surface-overlay] transition-colors font-medium tracking-wide"
+            >
+              Prompts .json
             </button>
           </div>
         )}
