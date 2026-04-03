@@ -1,5 +1,5 @@
 export type NodeType = 'orchestrator' | 'role' | 'context' | 'step' | 'decision' | 'output' | 'note'
-export type WorkflowEdgeKind = 'ownership' | 'execution'
+export type WorkflowEdgeKind = 'ownership' | 'execution' | 'feedback'
 
 export interface OrchestratorProperties {
   mission: string
@@ -65,6 +65,7 @@ export interface WorkflowEdge {
   target: string
   kind?: WorkflowEdgeKind
   label?: string
+  maxIterations?: number  // feedback 전용, 기본값 3
 }
 
 export function inferWorkflowEdgeKind(

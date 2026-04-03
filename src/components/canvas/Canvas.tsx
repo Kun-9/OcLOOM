@@ -12,6 +12,7 @@ import {
   type Node,
   type Edge,
   type NodeTypes,
+  type EdgeTypes,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useWorkflowStore } from '../../store/workflowStore'
@@ -22,6 +23,8 @@ import { StepNode } from '../nodes/StepNode'
 import { DecisionNode } from '../nodes/DecisionNode'
 import { OutputNode } from '../nodes/OutputNode'
 import { NoteNode } from '../nodes/NoteNode'
+import { FeedbackEdge } from './FeedbackEdge'
+import { topologicalSort } from '../../engine/topologicalSort'
 import type { WorkflowNode, WorkflowEdge, NodeType } from '../../types'
 
 const nodeTypes: NodeTypes = {
@@ -32,6 +35,10 @@ const nodeTypes: NodeTypes = {
   decision: DecisionNode,
   output: OutputNode,
   note: NoteNode,
+}
+
+const edgeTypes: EdgeTypes = {
+  feedback: FeedbackEdge,
 }
 
 function toFlowNodes(wfNodes: WorkflowNode[]): Node[] {
@@ -47,24 +54,53 @@ function toFlowNodes(wfNodes: WorkflowNode[]): Node[] {
 }
 
 function toFlowEdges(wfEdges: WorkflowEdge[]): Edge[] {
-  return wfEdges.map((e) => ({
-    id: e.id,
-    source: e.source,
-    target: e.target,
-    label: e.label,
-    animated: e.kind !== 'ownership',
-    style: e.kind === 'ownership'
-      ? {
-          stroke: '#6a6a72',
-          strokeWidth: 1,
-          strokeOpacity: 0.3,
-          strokeDasharray: '5 4',
-        }
-      : {
-          stroke: '#505058',
+  return wfEdges.map((e) => {
+    if (e.kind === 'feedback') {
+      return {
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        type: 'feedback',
+        label: `×${e.maxIterations ?? 3}`,
+        data: { maxIterations: e.maxIterations ?? 3 },
+        animated: false,
+        style: {
+          stroke: '#a89320',
           strokeWidth: 2,
+          strokeDasharray: '6 3',
         },
-  }))
+      }
+    }
+    return {
+      id: e.id,
+      source: e.source,
+      target: e.target,
+      label: e.label,
+      animated: e.kind !== 'ownership',
+      style: e.kind === 'ownership'
+        ? {
+            stroke: '#6a6a72',
+            strokeWidth: 1,
+            strokeOpacity: 0.3,
+            strokeDasharray: '5 4',
+          }
+        : {
+            stroke: '#505058',
+            strokeWidth: 2,
+          },
+    }
+  })
+}
+
+/** 엣지 추가 시 사이클 발생 여부를 확인하여 feedback kind 자동 결정 */
+function resolveEdgeKind(source: string, target: string): 'feedback' | undefined {
+  const { nodes: storeNodes, edges: storeEdges } = useWorkflowStore.getState()
+  const dagEdges = storeEdges
+    .filter((e) => e.kind !== 'feedback' && e.kind !== 'ownership')
+    .map((e) => ({ source: e.source, target: e.target }))
+  dagEdges.push({ source, target })
+  const { hasCycle } = topologicalSort(storeNodes.map((n) => n.id), dagEdges)
+  return hasCycle ? 'feedback' : undefined
 }
 
 function CanvasInner() {
@@ -115,7 +151,18 @@ function CanvasInner() {
   const onConnect = useCallback(
     (params: Connection) => {
       if (params.source && params.target) {
-        useWorkflowStore.getState().addEdge(params.source, params.target)
+        const kind = resolveEdgeKind(params.source, params.target)
+        useWorkflowStore.getState().addEdge(params.source, params.target, kind)
+      }
+    },
+    []
+  )
+
+  const onEdgeClick = useCallback(
+    (_: React.MouseEvent, edge: Edge) => {
+      const wfEdge = useWorkflowStore.getState().edges.find((e) => e.id === edge.id)
+      if (wfEdge?.kind === 'feedback') {
+        useWorkflowStore.getState().selectEdge(edge.id)
       }
     },
     []
@@ -236,7 +283,8 @@ function CanvasInner() {
         }
 
         if (isValidConnection({ id: `click-${pendingConnectionSourceId}-${node.id}`, source: pendingConnectionSourceId, target: node.id })) {
-          useWorkflowStore.getState().addEdge(pendingConnectionSourceId, node.id)
+          const kind = resolveEdgeKind(pendingConnectionSourceId, node.id)
+          useWorkflowStore.getState().addEdge(pendingConnectionSourceId, node.id, kind)
         }
 
         setPendingConnectionSourceId(null)
@@ -269,6 +317,7 @@ function CanvasInner() {
     }
 
     useWorkflowStore.getState().selectNode(null)
+    useWorkflowStore.getState().selectEdge(null)
     setNodes((currentNodes) => currentNodes.map((node) => ({ ...node, selected: false })))
   }, [pendingConnectionSourceId, pendingNodeType, screenToFlowPosition, setNodes])
 
@@ -319,10 +368,12 @@ function CanvasInner() {
         isValidConnection={isValidConnection}
         onNodeDragStop={onNodeDragStop}
         onNodeClick={onNodeClick}
+        onEdgeClick={onEdgeClick}
         onPaneClick={onPaneClick}
         onDrop={onDrop}
         onDragOver={onDragOver}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         selectionOnDrag
         selectionKeyCode={['Shift']}
         multiSelectionKeyCode={['Meta', 'Control']}

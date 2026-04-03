@@ -1,6 +1,58 @@
 import { useWorkflowStore } from '../../store/workflowStore'
 import type { OrchestratorProperties, RoleProperties, ContextProperties, StepProperties, DecisionProperties, OutputProperties, NoteProperties, NodeProperties } from '../../types'
 
+function FeedbackEdgePanel({ onClose }: { onClose?: () => void }) {
+  const { edges, selectedEdgeId, updateEdgeProperties, removeEdge, selectEdge } = useWorkflowStore()
+  const edge = edges.find((e) => e.id === selectedEdgeId)
+
+  if (!edge || edge.kind !== 'feedback') return null
+
+  const maxIterations = edge.maxIterations ?? 3
+
+  return (
+    <div className="w-64 bg-[--color-surface-raised] border-l border-[--color-border-subtle] flex flex-col">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-[--color-border-subtle]">
+        <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#a89320]">LOOP</span>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => { removeEdge(edge.id); selectEdge(null) }}
+            className="text-[--color-text-muted] hover:text-[--color-node-orchestrator] text-[10px] uppercase tracking-wider transition-colors"
+          >
+            Del
+          </button>
+          {onClose && (
+            <button onClick={onClose} className="text-[--color-text-muted] hover:text-[--color-text-primary] transition-colors leading-none text-lg w-6 h-6 flex items-center justify-center rounded-sm hover:bg-[--color-surface-overlay]">×</button>
+          )}
+        </div>
+      </div>
+      <div className="p-3 flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <label className="text-[10px] font-medium text-[--color-text-muted] uppercase tracking-[0.1em]">Max Iterations</label>
+          <input
+            type="number"
+            min={1}
+            max={20}
+            value={maxIterations}
+            onChange={(e) => {
+              const v = Math.max(1, parseInt(e.target.value) || 1)
+              updateEdgeProperties(edge.id, { maxIterations: v })
+            }}
+            className="bg-[--color-surface] border border-[--color-border] rounded-sm px-2.5 py-1.5 text-xs text-[--color-text-primary] focus:outline-none focus:border-[#a89320] font-mono transition-colors w-20"
+          />
+          <p className="text-[9px] text-[--color-text-muted] leading-relaxed">
+            반복 조건을 만족하지 못할 경우 최대 이 횟수만큼 피드백 루프를 실행합니다.
+          </p>
+        </div>
+        <div className="flex flex-col gap-1 pt-1 border-t border-[--color-border-subtle]">
+          <span className="text-[9px] font-mono text-[--color-text-muted]">
+            {edge.source} → {edge.target}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function PropertyField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
     <div className="flex flex-col gap-1">
@@ -21,8 +73,13 @@ interface PropertiesPanelProps {
 }
 
 export function PropertiesPanel({ onClose }: PropertiesPanelProps) {
-  const { nodes, selectedNodeId, updateNodeTitle, updateNodeProperties, removeNode } = useWorkflowStore()
+  const { nodes, selectedNodeId, selectedEdgeId, updateNodeTitle, updateNodeProperties, removeNode } = useWorkflowStore()
   const node = nodes.find((n) => n.id === selectedNodeId)
+
+  // Feedback 엣지가 선택된 경우
+  if (!node && selectedEdgeId) {
+    return <FeedbackEdgePanel onClose={onClose} />
+  }
 
   if (!node) {
     return (

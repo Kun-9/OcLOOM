@@ -57,6 +57,7 @@ export function generatePrompts(nodes: WorkflowNode[], edges: WorkflowEdge[]): G
   )
   const executionEdges = activeEdges.filter((edge) => edge.kind === 'execution')
   const ownershipEdges = activeEdges.filter((edge) => edge.kind === 'ownership')
+  const feedbackEdges = activeEdges.filter((edge) => edge.kind === 'feedback')
 
   const { sorted, hasCycle } = topologicalSort(nodeIds, executionEdges)
   if (hasCycle) {
@@ -89,7 +90,7 @@ export function generatePrompts(nodes: WorkflowNode[], edges: WorkflowEdge[]): G
   // Generate per-role prompts
   for (const role of roleNodes) {
     const scopedNodes = getReachableNodes(role.id, adjacency, nodeMap, roleIds)
-    results.push(buildRolePrompt(role, scopedNodes, roleFlow, adjacency, reverseAdj, nodeMap, roleIds, uniqueNames))
+    results.push(buildRolePrompt(role, scopedNodes, roleFlow, adjacency, reverseAdj, nodeMap, roleIds, uniqueNames, feedbackEdges))
   }
 
   // Fallback: no roles
@@ -331,7 +332,8 @@ function buildRolePrompt(
   reverseAdj: Map<string, string[]>,
   nodeMap: Map<string, WorkflowNode>,
   _roleIds: Set<string>,
-  unames: Map<string, string>
+  unames: Map<string, string>,
+  feedbackEdges: WorkflowEdge[] = [],
 ): GeneratedPrompt {
   const roleProps = role.properties as RoleProperties
   const flow = roleFlow.get(role.id)!
@@ -443,6 +445,29 @@ function buildRolePrompt(
   if (flow.downstreamRoles.length > 0) {
     L.push('')
     L.push(`  <deliver_to>${flow.downstreamRoles.map((d) => d.title).join(', ')}</deliver_to>`)
+  }
+
+  // Feedback loop instructions
+  const scopedIds = new Set([role.id, ...scopedNodes.map((n) => n.id)])
+  const relevantFeedback = feedbackEdges.filter(
+    (e) => scopedIds.has(e.source) || scopedIds.has(e.target),
+  )
+  if (relevantFeedback.length > 0) {
+    L.push('')
+    L.push('  <feedback_loops>')
+    for (const fe of relevantFeedback) {
+      const fromNode = nodeMap.get(fe.source)
+      const toNode = nodeMap.get(fe.target)
+      const fromName = fromNode?.title ?? fe.source
+      const toName = toNode?.title ?? fe.target
+      const maxIter = fe.maxIterations ?? 3
+      L.push(`    <loop from="${fromName}" to="${toName}" max_iterations="${maxIter}">`)
+      L.push(`      If the output of "${fromName}" does not meet the required criteria,`)
+      L.push(`      loop back to "${toName}" and retry. Maximum ${maxIter} iteration${maxIter !== 1 ? 's' : ''}.`)
+      L.push(`      After ${maxIter} iteration${maxIter !== 1 ? 's' : ''}, proceed with the best available result.`)
+      L.push(`    </loop>`)
+    }
+    L.push('  </feedback_loops>')
   }
 
   L.push('</task>')

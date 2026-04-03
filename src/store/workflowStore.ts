@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { createDefaultProperties, inferWorkflowEdgeKind, normalizeWorkflowEdges } from '../types'
 import { autoLayout } from '../engine/autoLayout'
 import type { LayoutMode } from '../engine/autoLayout'
-import type { WorkflowNode, WorkflowEdge, NodeType, NodeProperties, ExecutionMode } from '../types'
+import type { WorkflowNode, WorkflowEdge, WorkflowEdgeKind, NodeType, NodeProperties, ExecutionMode } from '../types'
 
 interface WorkflowSnapshot {
   nodes: WorkflowNode[]
@@ -41,6 +41,7 @@ interface WorkflowState {
   edges: WorkflowEdge[]
   history: WorkflowSnapshot[]
   selectedNodeId: string | null
+  selectedEdgeId: string | null
   workflowName: string
   showOwnershipEdges: boolean
   nodeCounter: number
@@ -55,9 +56,11 @@ interface WorkflowState {
   updateNodePositions: (positions: Array<{ id: string; position: { x: number; y: number } }>) => void
   updateNodeTitle: (id: string, title: string) => void
   updateNodeProperties: (id: string, properties: NodeProperties) => void
-  addEdge: (source: string, target: string) => void
+  addEdge: (source: string, target: string, kind?: WorkflowEdgeKind) => void
   removeEdge: (id: string) => void
+  updateEdgeProperties: (id: string, props: Partial<Pick<WorkflowEdge, 'maxIterations'>>) => void
   selectNode: (id: string | null) => void
+  selectEdge: (id: string | null) => void
   setWorkflowName: (name: string) => void
   setShowOwnershipEdges: (show: boolean) => void
   clearWorkflow: () => void
@@ -112,6 +115,7 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
   edges: [],
   history: [],
   selectedNodeId: null,
+  selectedEdgeId: null,
   workflowName: 'Untitled',
   showOwnershipEdges: false,
   nodeCounter: 0,
@@ -179,29 +183,32 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
       nodes: state.nodes.map((n) => (n.id === id ? { ...n, properties } : n)),
     })),
 
-  addEdge: (source, target) =>
+  addEdge: (source, target, kindOverride) =>
     set((state) => {
       const id = `edge-${source}-${target}`
       if (state.edges.some((e) => e.id === id)) return state
+      const kind = kindOverride ?? inferWorkflowEdgeKind({ source, target }, state.nodes)
+      const newEdge: WorkflowEdge = { id, source, target, kind }
+      if (kind === 'feedback') newEdge.maxIterations = 3
       return withHistory(state, {
-        edges: [
-          ...state.edges,
-          {
-            id,
-            source,
-            target,
-            kind: inferWorkflowEdgeKind({ source, target }, state.nodes),
-          },
-        ],
+        edges: [...state.edges, newEdge],
       })
     }),
 
   removeEdge: (id) =>
     set((state) => withHistory(state, {
       edges: state.edges.filter((e) => e.id !== id),
+      selectedEdgeId: state.selectedEdgeId === id ? null : state.selectedEdgeId,
     })),
 
-  selectNode: (id) => set({ selectedNodeId: id }),
+  updateEdgeProperties: (id, props) =>
+    set((state) => withHistory(state, {
+      edges: state.edges.map((e) => (e.id === id ? { ...e, ...props } : e)),
+    })),
+
+  selectNode: (id) => set({ selectedNodeId: id, selectedEdgeId: null }),
+
+  selectEdge: (id) => set({ selectedEdgeId: id, selectedNodeId: null }),
 
   setWorkflowName: (name) =>
     set((state) => withHistory(state, { workflowName: name })),
@@ -214,6 +221,7 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
       edges: [],
       history: [],
       selectedNodeId: null,
+      selectedEdgeId: null,
       workflowName: 'Untitled',
       showOwnershipEdges: false,
       nodeCounter: 0,
@@ -230,6 +238,7 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
         edges: normalizedEdges,
         history: [],
         selectedNodeId: null,
+        selectedEdgeId: null,
         workflowName: name,
         canUndo: false,
       }
