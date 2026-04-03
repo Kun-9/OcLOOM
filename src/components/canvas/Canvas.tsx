@@ -8,6 +8,7 @@ import {
   useNodesState,
   useEdgesState,
   useReactFlow,
+  ConnectionLineType,
   type Connection,
   type Node,
   type Edge,
@@ -25,7 +26,7 @@ import { OutputNode } from '../nodes/OutputNode'
 import { NoteNode } from '../nodes/NoteNode'
 import { FeedbackEdge } from './FeedbackEdge'
 import { topologicalSort } from '../../engine/topologicalSort'
-import type { WorkflowNode, WorkflowEdge, NodeType } from '../../types'
+import type { WorkflowNode, WorkflowEdge, NodeType, EdgeStyle } from '../../types'
 
 const nodeTypes: NodeTypes = {
   orchestrator: OrchestratorNode,
@@ -54,7 +55,12 @@ function toFlowNodes(wfNodes: WorkflowNode[], showNodeDetails: boolean): Node[] 
   }))
 }
 
-function toFlowEdges(wfEdges: WorkflowEdge[]): Edge[] {
+function toFlowEdges(wfEdges: WorkflowEdge[], edgeStyle: EdgeStyle): Edge[] {
+  const flowType = edgeStyle === 'bezier' ? undefined : edgeStyle
+  // smoothstep/step 라우팅에서 노드 경계 이격 거리
+  const pathOptions = (edgeStyle === 'smoothstep' || edgeStyle === 'step')
+    ? { offset: 40, borderRadius: edgeStyle === 'smoothstep' ? 8 : 0 }
+    : undefined
   return wfEdges.map((e) => {
     if (e.kind === 'feedback') {
       return {
@@ -63,7 +69,7 @@ function toFlowEdges(wfEdges: WorkflowEdge[]): Edge[] {
         target: e.target,
         type: 'feedback',
         label: `×${e.maxIterations ?? 3}`,
-        data: { maxIterations: e.maxIterations ?? 3 },
+        data: { maxIterations: e.maxIterations ?? 3, edgeStyle },
         animated: false,
         style: {
           stroke: '#a89320',
@@ -76,6 +82,8 @@ function toFlowEdges(wfEdges: WorkflowEdge[]): Edge[] {
       id: e.id,
       source: e.source,
       target: e.target,
+      type: flowType,
+      ...(pathOptions && { pathOptions }),
       label: e.label,
       animated: e.kind !== 'ownership',
       style: e.kind === 'ownership'
@@ -120,11 +128,12 @@ function CanvasInner() {
   const storeEdges = useWorkflowStore((s) => s.edges)
   const showOwnershipEdges = useWorkflowStore((s) => s.showOwnershipEdges)
   const showNodeDetails = useWorkflowStore((s) => s.showNodeDetails)
+  const edgeStyle = useWorkflowStore((s) => s.edgeStyle)
   const fitViewTrigger = useWorkflowStore((s) => s.fitViewTrigger)
   const layoutTrigger = useWorkflowStore((s) => s.layoutTrigger)
   const { screenToFlowPosition, fitView, getNodes } = useReactFlow()
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(storeNodes, showNodeDetails))
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership')))
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership'), edgeStyle))
 
   // Sync store -> React Flow via React lifecycle
   useEffect(() => {
@@ -138,8 +147,8 @@ function CanvasInner() {
   }, [storeNodes, showNodeDetails, setNodes])
 
   useEffect(() => {
-    setEdges(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership')))
-  }, [storeEdges, showOwnershipEdges, setEdges])
+    setEdges(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership'), edgeStyle))
+  }, [storeEdges, showOwnershipEdges, edgeStyle, setEdges])
 
   // 레이아웃 트리거: 실제 측정된 노드 크기를 가져와 layoutNodes 호출
   useEffect(() => {
@@ -420,6 +429,12 @@ function CanvasInner() {
         onDragOver={onDragOver}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
+        connectionLineType={
+          edgeStyle === 'smoothstep' ? ConnectionLineType.SmoothStep :
+          edgeStyle === 'step' ? ConnectionLineType.Step :
+          edgeStyle === 'straight' ? ConnectionLineType.Straight :
+          ConnectionLineType.Bezier
+        }
         selectionOnDrag
         selectionKeyCode={['Shift']}
         multiSelectionKeyCode={['Meta', 'Control']}

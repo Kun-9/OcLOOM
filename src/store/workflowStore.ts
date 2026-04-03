@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { createDefaultProperties, inferWorkflowEdgeKind, normalizeWorkflowEdges } from '../types'
 import { autoLayout } from '../engine/autoLayout'
 import type { LayoutMode } from '../engine/autoLayout'
-import type { WorkflowNode, WorkflowEdge, WorkflowEdgeKind, NodeType, NodeProperties, ExecutionMode } from '../types'
+import type { WorkflowNode, WorkflowEdge, WorkflowEdgeKind, NodeType, NodeProperties, ExecutionMode, EdgeStyle } from '../types'
 
 interface WorkflowSnapshot {
   nodes: WorkflowNode[]
@@ -45,6 +45,7 @@ interface WorkflowState {
   workflowName: string
   showOwnershipEdges: boolean
   showNodeDetails: boolean
+  edgeStyle: EdgeStyle
   nodeCounter: number
   fitViewTrigger: number
   layoutTrigger: number
@@ -65,6 +66,7 @@ interface WorkflowState {
   setWorkflowName: (name: string) => void
   setShowOwnershipEdges: (show: boolean) => void
   setShowNodeDetails: (show: boolean) => void
+  setEdgeStyle: (style: EdgeStyle) => void
   clearWorkflow: () => void
   loadWorkflow: (nodes: WorkflowNode[], edges: WorkflowEdge[], name: string) => void
   executionMode: ExecutionMode
@@ -121,6 +123,7 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
   workflowName: 'Untitled',
   showOwnershipEdges: false,
   showNodeDetails: false,
+  edgeStyle: 'smoothstep' as EdgeStyle,
   nodeCounter: 0,
   fitViewTrigger: 0,
   layoutTrigger: 0,
@@ -219,6 +222,8 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
   setShowOwnershipEdges: (show) => set({ showOwnershipEdges: show }),
 
   setShowNodeDetails: (show) => set({ showNodeDetails: show }),
+
+  setEdgeStyle: (style) => set({ edgeStyle: style }),
 
   clearWorkflow: () =>
     set({

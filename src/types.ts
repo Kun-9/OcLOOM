@@ -1,5 +1,6 @@
 export type NodeType = 'orchestrator' | 'role' | 'context' | 'step' | 'decision' | 'output' | 'note'
 export type WorkflowEdgeKind = 'ownership' | 'execution' | 'feedback'
+export type EdgeStyle = 'bezier' | 'smoothstep' | 'step' | 'straight'
 
 export interface OrchestratorProperties {
   mission: string

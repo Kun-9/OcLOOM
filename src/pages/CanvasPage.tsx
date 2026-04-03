@@ -48,17 +48,15 @@ function Toolbar() {
     URL.revokeObjectURL(url)
   }
 
-  const handleExportPrompts = (format: 'md' | 'json') => {
+  const handleExportPrompts = () => {
     const prompts = generatePrompts(nodes, edges)
     if (!prompts.length) return
     const slug = workflowName.toLowerCase().replace(/\s+/g, '-') || 'prompts'
-    const [content, filename, mime] = format === 'md'
-      ? [prompts.map((p) => `# ${p.label}\n\n${p.content}`).join('\n\n---\n\n'), `${slug}-prompts.md`, 'text/markdown']
-      : [JSON.stringify(prompts.map((p) => ({ label: p.label, content: p.content })), null, 2), `${slug}-prompts.json`, 'application/json']
-    const url = URL.createObjectURL(new Blob([content], { type: mime }))
+    const content = prompts.map((p) => `# ${p.label}\n\n${p.content}`).join('\n\n---\n\n')
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/markdown' }))
     const a = document.createElement('a')
     a.href = url
-    a.download = filename
+    a.download = `${slug}-prompts.md`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -119,17 +117,10 @@ function Toolbar() {
             <div className="border-t border-[--color-border-subtle]" />
             <button
               type="button"
-              onClick={() => { handleExportPrompts('md'); setExportOpen(false) }}
+              onClick={() => { handleExportPrompts(); setExportOpen(false) }}
               className="w-full px-3 py-1.5 text-[10px] text-left text-[--color-text-secondary] hover:bg-[--color-surface-overlay] transition-colors font-medium tracking-wide"
             >
               Prompts .md
-            </button>
-            <button
-              type="button"
-              onClick={() => { handleExportPrompts('json'); setExportOpen(false) }}
-              className="w-full px-3 py-1.5 text-[10px] text-left text-[--color-text-secondary] hover:bg-[--color-surface-overlay] transition-colors font-medium tracking-wide"
-            >
-              Prompts .json
             </button>
           </div>
         )}
@@ -168,6 +159,8 @@ function StatusBar() {
     setShowOwnershipEdges,
     showNodeDetails,
     setShowNodeDetails,
+    edgeStyle,
+    setEdgeStyle,
   } = useWorkflowStore()
 
   const isTeamMode = executionMode === 'claude-team'
@@ -187,6 +180,31 @@ function StatusBar() {
 
       {/* 우측: 설정 상태 토글 */}
       <div className="flex items-center gap-3 text-[9px] font-mono tracking-wide select-none">
+        {/* Edge style: 세그먼트 버튼 */}
+        <div className="flex items-center gap-px">
+          {(['bezier', 'smoothstep', 'step', 'straight'] as const).map((style) => {
+            const labels: Record<string, string> = { bezier: '~', smoothstep: '⌐', step: '┐', straight: '—' }
+            const active = edgeStyle === style
+            return (
+              <button
+                key={style}
+                type="button"
+                title={style}
+                onClick={() => setEdgeStyle(style)}
+                className="px-1.5 py-0.5 rounded-sm transition-colors"
+                style={{
+                  color: active ? 'var(--color-accent)' : 'var(--color-text-muted)',
+                  background: active ? 'var(--color-surface-overlay)' : 'transparent',
+                }}
+              >
+                {labels[style]}
+              </button>
+            )
+          })}
+        </div>
+
+        <span className="opacity-20">|</span>
+
         {/* Ownership: 색상 점 + 텍스트 */}
         <button
           type="button"

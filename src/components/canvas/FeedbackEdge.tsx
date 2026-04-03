@@ -1,5 +1,6 @@
-import { EdgeLabelRenderer, getBezierPath } from '@xyflow/react'
+import { EdgeLabelRenderer, getBezierPath, getSmoothStepPath, getStraightPath } from '@xyflow/react'
 import type { EdgeProps } from '@xyflow/react'
+import type { EdgeStyle } from '../../types'
 
 export function FeedbackEdge({
   id,
@@ -13,16 +14,14 @@ export function FeedbackEdge({
   selected,
 }: EdgeProps) {
   const maxIterations = (data?.maxIterations as number) ?? 3
+  const edgeStyle = (data?.edgeStyle as EdgeStyle) ?? 'bezier'
 
-  const [edgePath, labelX, labelY] = getBezierPath({
-    sourceX,
-    sourceY,
-    sourcePosition,
-    targetX,
-    targetY,
-    targetPosition,
-    curvature: 0.6,
-  })
+  const pathArgs = { sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition }
+  const [edgePath, labelX, labelY] =
+    edgeStyle === 'smoothstep' ? getSmoothStepPath({ ...pathArgs, borderRadius: 8 }) :
+    edgeStyle === 'step' ? getSmoothStepPath({ ...pathArgs, borderRadius: 0 }) :
+    edgeStyle === 'straight' ? getStraightPath(pathArgs) :
+    getBezierPath({ ...pathArgs, curvature: 0.6 })
 
   const strokeColor = selected ? '#d4b530' : '#a89320'
   const labelColor = selected ? '#fb923c' : '#f97316'
