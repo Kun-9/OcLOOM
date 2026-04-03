@@ -44,6 +44,7 @@ interface WorkflowState {
   selectedEdgeId: string | null
   workflowName: string
   showOwnershipEdges: boolean
+  showNodeDetails: boolean
   nodeCounter: number
   fitViewTrigger: number
   layoutTrigger: number
@@ -63,6 +64,7 @@ interface WorkflowState {
   selectEdge: (id: string | null) => void
   setWorkflowName: (name: string) => void
   setShowOwnershipEdges: (show: boolean) => void
+  setShowNodeDetails: (show: boolean) => void
   clearWorkflow: () => void
   loadWorkflow: (nodes: WorkflowNode[], edges: WorkflowEdge[], name: string) => void
   executionMode: ExecutionMode
@@ -118,6 +120,7 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
   selectedEdgeId: null,
   workflowName: 'Untitled',
   showOwnershipEdges: false,
+  showNodeDetails: false,
   nodeCounter: 0,
   fitViewTrigger: 0,
   layoutTrigger: 0,
@@ -214,6 +217,8 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
     set((state) => withHistory(state, { workflowName: name })),
 
   setShowOwnershipEdges: (show) => set({ showOwnershipEdges: show }),
+
+  setShowNodeDetails: (show) => set({ showNodeDetails: show }),
 
   clearWorkflow: () =>
     set({

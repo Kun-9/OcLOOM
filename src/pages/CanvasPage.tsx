@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Canvas } from '../components/canvas/Canvas'
 import { NodePalette } from '../components/canvas/NodePalette'
 import { PropertiesPanel } from '../components/canvas/PropertiesPanel'
@@ -6,6 +6,7 @@ import { PromptPreview } from '../components/canvas/PromptPreview'
 import { SaveSkillModal } from '../components/ui/SaveSkillModal'
 import { useWorkflowStore } from '../store/workflowStore'
 import { apiClient } from '../api/client'
+import { generatePrompts } from '../engine/promptGenerator'
 import type { Skill } from '../types'
 
 function Toolbar() {
@@ -22,6 +23,19 @@ function Toolbar() {
   } = useWorkflowStore()
 
   const [showSaveSkillModal, setShowSaveSkillModal] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const exportRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!exportOpen) return
+    const handler = (e: MouseEvent) => {
+      if (exportRef.current && !exportRef.current.contains(e.target as Node)) {
+        setExportOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [exportOpen])
 
   const handleSave = () => {
     const data = { name: workflowName, nodes, edges, exportedAt: new Date().toISOString() }
@@ -30,6 +44,19 @@ function Toolbar() {
     const a = document.createElement('a')
     a.href = url
     a.download = `${workflowName.toLowerCase().replace(/\s+/g, '-') || 'workflow'}.ocloom.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const handleExportPrompts = () => {
+    const prompts = generatePrompts(nodes, edges)
+    if (!prompts.length) return
+    const slug = workflowName.toLowerCase().replace(/\s+/g, '-') || 'prompts'
+    const content = prompts.map((p) => `# ${p.label}\n\n${p.content}`).join('\n\n---\n\n')
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/markdown' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${slug}-prompts.md`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -70,9 +97,34 @@ function Toolbar() {
         onChange={(e) => setWorkflowName(e.target.value)}
         className="bg-[--color-surface] border border-[--color-border] rounded-sm px-2 py-1 text-xs text-[--color-text-primary] w-44 focus:outline-none focus:border-[--color-accent] font-sans transition-colors"
       />
-      <button type="button" onClick={handleSave} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-accent] hover:opacity-90 text-white font-medium tracking-wide transition-opacity">
-        Export
-      </button>
+      <div ref={exportRef} className="relative">
+        <button
+          type="button"
+          onClick={() => setExportOpen((v) => !v)}
+          className="flex items-center gap-0.5 px-2.5 py-1 text-[10px] rounded-sm bg-[--color-accent] hover:opacity-90 text-white font-medium tracking-wide transition-opacity"
+        >
+          Export <span className="opacity-70">▾</span>
+        </button>
+        {exportOpen && (
+          <div className="absolute top-full mt-1 left-0 bg-[#1e1e22] border border-[--color-border] rounded-sm overflow-hidden z-50 min-w-[120px]">
+            <button
+              type="button"
+              onClick={() => { handleSave(); setExportOpen(false) }}
+              className="w-full px-3 py-1.5 text-[10px] text-left text-[--color-text-secondary] hover:bg-[--color-surface-overlay] transition-colors font-medium tracking-wide"
+            >
+              .ocloom
+            </button>
+            <div className="border-t border-[--color-border-subtle]" />
+            <button
+              type="button"
+              onClick={() => { handleExportPrompts(); setExportOpen(false) }}
+              className="w-full px-3 py-1.5 text-[10px] text-left text-[--color-text-secondary] hover:bg-[--color-surface-overlay] transition-colors font-medium tracking-wide"
+            >
+              Prompts .md
+            </button>
+          </div>
+        )}
+      </div>
       <button type="button" onClick={handleOpen} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] hover:text-[--color-text-primary] text-[--color-text-secondary] font-medium tracking-wide transition-colors">
         Import
       </button>
@@ -105,6 +157,8 @@ function StatusBar() {
     setExecutionMode,
     showOwnershipEdges,
     setShowOwnershipEdges,
+    showNodeDetails,
+    setShowNodeDetails,
   } = useWorkflowStore()
 
   const isTeamMode = executionMode === 'claude-team'
@@ -135,6 +189,34 @@ function StatusBar() {
             ownership
           </span>
         </button>
+
+        <span className="opacity-20">|</span>
+
+        {/* Detail: 텍스트 + 스위치 */}
+        <div className="flex items-center gap-1.5">
+          <span
+            className="transition-colors"
+            style={{ color: showNodeDetails ? 'var(--color-accent)' : 'var(--color-text-muted)' }}
+          >
+            detail
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showNodeDetails}
+            aria-label="Show node details"
+            onClick={() => setShowNodeDetails(!showNodeDetails)}
+            className="relative inline-flex h-3 w-6 items-center rounded-full border transition-all"
+            style={showNodeDetails
+              ? { borderColor: 'var(--color-accent)', backgroundColor: 'var(--color-accent)' }
+              : { borderColor: 'var(--color-text-secondary)', backgroundColor: 'var(--color-surface-overlay)' }}
+          >
+            <span
+              className={`inline-block h-2 w-2 rounded-full transition-transform ${showNodeDetails ? 'translate-x-3.5' : 'translate-x-0.5'}`}
+              style={{ backgroundColor: showNodeDetails ? 'white' : 'var(--color-text-secondary)' }}
+            />
+          </button>
+        </div>
 
         <span className="opacity-20">|</span>
 

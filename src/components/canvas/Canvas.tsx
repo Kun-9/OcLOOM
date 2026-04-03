@@ -41,13 +41,14 @@ const edgeTypes: EdgeTypes = {
   feedback: FeedbackEdge,
 }
 
-function toFlowNodes(wfNodes: WorkflowNode[]): Node[] {
+function toFlowNodes(wfNodes: WorkflowNode[], showNodeDetails: boolean): Node[] {
   return wfNodes.map((n) => ({
     id: n.id,
     type: n.type,
     position: n.position,
     data: {
       label: n.title,
+      showNodeDetails,
       ...(n.properties as unknown as Record<string, unknown>),
     },
   }))
@@ -107,22 +108,23 @@ function CanvasInner() {
   const storeNodes = useWorkflowStore((s) => s.nodes)
   const storeEdges = useWorkflowStore((s) => s.edges)
   const showOwnershipEdges = useWorkflowStore((s) => s.showOwnershipEdges)
+  const showNodeDetails = useWorkflowStore((s) => s.showNodeDetails)
   const fitViewTrigger = useWorkflowStore((s) => s.fitViewTrigger)
   const layoutTrigger = useWorkflowStore((s) => s.layoutTrigger)
   const { screenToFlowPosition, fitView, getNodes } = useReactFlow()
-  const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(storeNodes))
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(storeNodes, showNodeDetails))
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership')))
 
   // Sync store -> React Flow via React lifecycle
   useEffect(() => {
     setNodes((currentNodes) => {
       const selectedIds = new Set(currentNodes.filter((node) => node.selected).map((node) => node.id))
-      return toFlowNodes(storeNodes).map((node) => ({
+      return toFlowNodes(storeNodes, showNodeDetails).map((node) => ({
         ...node,
         selected: selectedIds.has(node.id),
       }))
     })
-  }, [storeNodes, setNodes])
+  }, [storeNodes, showNodeDetails, setNodes])
 
   useEffect(() => {
     setEdges(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership')))
