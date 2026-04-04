@@ -1,13 +1,50 @@
 import { useEffect, useRef, useState } from 'react'
+import { useBlocker } from 'react-router-dom'
 import { Canvas } from '../components/canvas/Canvas'
+import { DraftRestoreBanner } from '../components/canvas/DraftRestoreBanner'
 import { NodePalette } from '../components/canvas/NodePalette'
 import { PropertiesPanel } from '../components/canvas/PropertiesPanel'
 import { PromptPreview } from '../components/canvas/PromptPreview'
 import { SaveSkillModal } from '../components/ui/SaveSkillModal'
+import { useOverwriteGuard } from '../components/ui/useOverwriteGuard'
 import { useWorkflowStore } from '../store/workflowStore'
 import { apiClient } from '../api/client'
 import { generatePrompts } from '../engine/promptGenerator'
-import type { Skill } from '../types'
+import { buildImportedWorkflowSnapshot, clearDraftSnapshot, isDefaultWorkflowSnapshot, readDraftSnapshot, writeDraftSnapshot } from '../workflowPersistence'
+import type { DraftWorkflowSnapshot, Skill, WorkflowSnapshotData } from '../types'
+
+const CLEAR_WARNING_MESSAGE = '저장되지 않은 변경사항이 있습니다. 초기화하면 작업이 사라집니다.'
+const IMPORT_WARNING_MESSAGE = '저장되지 않은 변경사항이 있습니다. 파일을 불러오면 현재 작업이 사라집니다.'
+const ROUTE_WARNING_MESSAGE = '저장되지 않은 변경사항이 있습니다. 페이지를 벗어나면 현재 작업이 사라질 수 있습니다.'
+
+function createWorkflowSnapshotData(
+  workflowName: string,
+  nodes: WorkflowSnapshotData['nodes'],
+  edges: WorkflowSnapshotData['edges'],
+  nodeCounter: number,
+  executionMode: WorkflowSnapshotData['executionMode'],
+): WorkflowSnapshotData {
+  return {
+    workflowName,
+    nodes,
+    edges,
+    nodeCounter,
+    executionMode,
+  }
+}
+
+function triggerDownload(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = fileName
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
+function createWorkflowSlug(workflowName: string, fallback: string) {
+  return workflowName.toLowerCase().replace(/\s+/g, '-') || fallback
+}
 
 function Toolbar() {
   const {
@@ -16,15 +53,32 @@ function Toolbar() {
     workflowName,
     setWorkflowName,
     clearWorkflow,
-    loadWorkflow,
+    replaceWorkflow,
     requestLayout,
     layoutMode,
     executionMode,
+    nodeCounter,
+    markClean,
+    isDirty,
   } = useWorkflowStore()
 
   const [showSaveSkillModal, setShowSaveSkillModal] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const exportRef = useRef<HTMLDivElement>(null)
+  const { requestOverwrite, confirmDialog } = useOverwriteGuard(isDirty)
+
+  const createCurrentSnapshot = () => createWorkflowSnapshotData(
+    workflowName,
+    nodes,
+    edges,
+    nodeCounter,
+    executionMode,
+  )
+
+  const finalizeExplicitSave = (snapshot: WorkflowSnapshotData) => {
+    markClean()
+    writeDraftSnapshot(snapshot)
+  }
 
   useEffect(() => {
     if (!exportOpen) return
@@ -38,60 +92,91 @@ function Toolbar() {
   }, [exportOpen])
 
   const handleSave = () => {
-    const data = { name: workflowName, nodes, edges, exportedAt: new Date().toISOString() }
+    const snapshot = createCurrentSnapshot()
+    const data = { ...snapshot, name: workflowName, exportedAt: new Date().toISOString() }
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${workflowName.toLowerCase().replace(/\s+/g, '-') || 'workflow'}.ocloom.json`
-    a.click()
-    URL.revokeObjectURL(url)
+    triggerDownload(blob, `${createWorkflowSlug(workflowName, 'workflow')}.ocloom.json`)
+    finalizeExplicitSave(snapshot)
   }
 
   const handleExportPrompts = () => {
     const prompts = generatePrompts(nodes, edges)
     if (!prompts.length) return
-    const slug = workflowName.toLowerCase().replace(/\s+/g, '-') || 'prompts'
+    const slug = createWorkflowSlug(workflowName, 'prompts')
     const content = prompts.map((p) => `# ${p.label}\n\n${p.content}`).join('\n\n---\n\n')
-    const url = URL.createObjectURL(new Blob([content], { type: 'text/markdown' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${slug}-prompts.md`
-    a.click()
-    URL.revokeObjectURL(url)
+    triggerDownload(new Blob([content], { type: 'text/markdown' }), `${slug}-prompts.md`)
   }
 
   const handleOpen = () => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = '.json'
-    input.onchange = async (e) => {
-      const file = (e.target as HTMLInputElement).files?.[0]
-      if (!file) return
-      const text = await file.text()
-      const data = JSON.parse(text)
-      if (data.nodes && data.edges) {
-        loadWorkflow(data.nodes, data.edges, data.name || file.name.replace(/\.ocloom\.json$|\.json$/, ''))
-      }
-    }
-    input.click()
+    requestOverwrite({
+      message: IMPORT_WARNING_MESSAGE,
+      action: () => {
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.accept = '.json'
+        input.onchange = async (event) => {
+          const file = (event.target as HTMLInputElement).files?.[0]
+          if (!file) return
+
+          try {
+            const text = await file.text()
+            const data = JSON.parse(text) as unknown
+            const snapshot = buildImportedWorkflowSnapshot(data, file.name, executionMode)
+
+            if (!snapshot) {
+              alert('워크플로 파일 형식을 확인해 주세요.')
+              return
+            }
+
+            replaceWorkflow(snapshot, { markDirty: false })
+          } catch {
+            alert('파일을 불러오지 못했습니다. JSON 형식을 확인해 주세요.')
+          }
+        }
+        input.click()
+      },
+    })
   }
 
   const handleSaveSkillSubmit = async (name: string, category: string) => {
+    const snapshot = createCurrentSnapshot()
     const skill: Skill = {
       id: `skill-${Date.now()}`,
       name,
       description: '',
       category,
       executionMode,
-      workflow: { id: `wf-${Date.now()}`, name, description: '', nodes, edges, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+      workflow: {
+        id: `wf-${Date.now()}`,
+        name,
+        description: '',
+        nodes,
+        edges,
+        nodeCounter,
+        executionMode,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
       createdAt: new Date().toISOString(),
     }
+
     await apiClient.skills.save(skill)
+    finalizeExplicitSave(snapshot)
+  }
+
+  const handleClear = () => {
+    requestOverwrite({
+      message: CLEAR_WARNING_MESSAGE,
+      action: () => {
+        clearWorkflow()
+        clearDraftSnapshot()
+      },
+    })
   }
 
   return (
     <div className="flex items-center gap-1.5 px-3 h-9 bg-[--color-surface-raised] border-b border-[--color-border-subtle]">
+      {confirmDialog}
       <input
         value={workflowName}
         onChange={(e) => setWorkflowName(e.target.value)}
@@ -141,7 +226,7 @@ function Toolbar() {
         {layoutMode === 'bfs' ? 'Align · BFS' : 'Align · 순서'}
       </button>
       <div className="flex-1" />
-      <button type="button" onClick={clearWorkflow} className="px-2.5 py-1 text-[10px] rounded-sm bg-transparent hover:bg-[--color-node-orchestrator]/10 text-[--color-text-muted] hover:text-[--color-node-orchestrator] font-medium tracking-wide transition-colors">
+      <button type="button" onClick={handleClear} className="px-2.5 py-1 text-[10px] rounded-sm bg-transparent hover:bg-[--color-node-orchestrator]/10 text-[--color-text-muted] hover:text-[--color-node-orchestrator] font-medium tracking-wide transition-colors">
         Clear
       </button>
     </div>
@@ -280,6 +365,22 @@ function StatusBar() {
 export function CanvasPage() {
   const [paletteOpen, setPaletteOpen] = useState(true)
   const [propertiesOpen, setPropertiesOpen] = useState(true)
+  const [draftSnapshot, setDraftSnapshot] = useState<DraftWorkflowSnapshot | null>(null)
+  const {
+    nodes,
+    edges,
+    workflowName,
+    nodeCounter,
+    executionMode,
+    isDirty,
+    replaceWorkflow,
+  } = useWorkflowStore()
+  const blocker = useBlocker(isDirty)
+  const {
+    openConfirm,
+    confirmDialog,
+    isConfirmOpen,
+  } = useOverwriteGuard(isDirty)
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -292,8 +393,74 @@ export function CanvasPage() {
     return () => window.removeEventListener('keydown', handler)
   }, [])
 
+  useEffect(() => {
+    const currentState = useWorkflowStore.getState()
+    const snapshot = createWorkflowSnapshotData(
+      currentState.workflowName,
+      currentState.nodes,
+      currentState.edges,
+      currentState.nodeCounter,
+      currentState.executionMode,
+    )
+
+    if (!isDefaultWorkflowSnapshot(snapshot)) return
+    setDraftSnapshot(readDraftSnapshot())
+  }, [])
+
+  useEffect(() => {
+    const snapshot = createWorkflowSnapshotData(
+      workflowName,
+      nodes,
+      edges,
+      nodeCounter,
+      executionMode,
+    )
+
+    if (isDefaultWorkflowSnapshot(snapshot)) return
+
+    const timeoutId = window.setTimeout(() => {
+      writeDraftSnapshot(snapshot)
+    }, 1000)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [edges, executionMode, nodeCounter, nodes, workflowName])
+
+  useEffect(() => {
+    if (!isDirty) return
+
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+
+    window.addEventListener('beforeunload', handler)
+    return () => window.removeEventListener('beforeunload', handler)
+  }, [isDirty])
+
+  useEffect(() => {
+    if (blocker.state !== 'blocked' || isConfirmOpen) return
+
+    openConfirm({
+      message: ROUTE_WARNING_MESSAGE,
+      action: () => blocker.proceed(),
+      onCancel: () => blocker.reset(),
+    })
+  }, [blocker, isConfirmOpen, openConfirm])
+
+  const handleRestoreDraft = () => {
+    if (!draftSnapshot) return
+    replaceWorkflow(draftSnapshot, { markDirty: true })
+    setDraftSnapshot(null)
+  }
+
+  const handleDismissDraft = () => {
+    clearDraftSnapshot()
+    setDraftSnapshot(null)
+  }
+
   return (
     <div className="flex flex-col h-full">
+      {confirmDialog}
       <Toolbar />
       <div className="flex flex-1 overflow-hidden">
         {paletteOpen ? (
@@ -309,6 +476,14 @@ export function CanvasPage() {
           </button>
         )}
         <div className="flex-1 relative">
+          {draftSnapshot && (
+            <DraftRestoreBanner
+              workflowName={draftSnapshot.workflowName}
+              savedAt={draftSnapshot.savedAt}
+              onRestore={handleRestoreDraft}
+              onDismiss={handleDismissDraft}
+            />
+          )}
           <Canvas />
           <PromptPreview />
         </div>

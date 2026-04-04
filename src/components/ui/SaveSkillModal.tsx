@@ -11,6 +11,7 @@ export function SaveSkillModal({ onSave, onClose }: SaveSkillModalProps) {
   const [category, setCategory] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [error, setError] = useState('')
   const nameInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -20,11 +21,19 @@ export function SaveSkillModal({ onSave, onClose }: SaveSkillModalProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
+
+    setError('')
     setSaving(true)
-    await onSave(name.trim(), category.trim() || 'general')
-    setSaving(false)
-    setSaved(true)
-    setTimeout(onClose, 1000)
+
+    try {
+      await onSave(name.trim(), category.trim() || 'general')
+      setSaved(true)
+      setTimeout(onClose, 1000)
+    } catch (nextError) {
+      setError(nextError instanceof Error ? nextError.message : 'Save failed')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -72,6 +81,11 @@ export function SaveSkillModal({ onSave, onClose }: SaveSkillModalProps) {
               Cancel
             </button>
           </div>
+          {error && (
+            <p className="text-[10px] text-[--color-node-orchestrator] tracking-wide">
+              {error}
+            </p>
+          )}
         </form>
       )}
     </Modal>
