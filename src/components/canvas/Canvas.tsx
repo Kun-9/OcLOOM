@@ -5,6 +5,7 @@ import {
   Background,
   Controls,
   MiniMap,
+  PanOnScrollMode,
   useNodesState,
   useEdgesState,
   useReactFlow,
@@ -42,7 +43,9 @@ const edgeTypes: EdgeTypes = {
   feedback: FeedbackEdge,
 }
 
-function toFlowNodes(wfNodes: WorkflowNode[], showNodeDetails: boolean): Node[] {
+type AltDragStartFn = (nodeId: string, clientX: number, clientY: number) => void
+
+function toFlowNodes(wfNodes: WorkflowNode[], showNodeDetails: boolean, isAltDown: boolean, onAltDragStart: AltDragStartFn): Node[] {
   return wfNodes.map((n) => ({
     id: n.id,
     type: n.type,
@@ -50,6 +53,8 @@ function toFlowNodes(wfNodes: WorkflowNode[], showNodeDetails: boolean): Node[] 
     data: {
       label: n.title,
       showNodeDetails,
+      isAltDown,
+      onAltDragStart,
       ...(n.properties as unknown as Record<string, unknown>),
     },
   }))
@@ -132,19 +137,78 @@ function CanvasInner() {
   const fitViewTrigger = useWorkflowStore((s) => s.fitViewTrigger)
   const layoutTrigger = useWorkflowStore((s) => s.layoutTrigger)
   const { screenToFlowPosition, fitView, getNodes } = useReactFlow()
-  const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(storeNodes, showNodeDetails))
+  const [isAltDown, setIsAltDown] = useState(false)
+  const altDragRef = useRef<{ sourceId: string; startX: number; startY: number } | null>(null)
+  const altHoverTargetRef = useRef<string | null>(null)
+  const [altDragLine, setAltDragLine] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null)
+
+  const handleAltDragStart = useCallback((nodeId: string, clientX: number, clientY: number) => {
+    const nodeEl = document.querySelector(`.react-flow__node[data-id="${nodeId}"]`)
+    const handleEl = nodeEl?.querySelector('.react-flow__handle.source')
+    const rect = handleEl?.getBoundingClientRect()
+    const startX = rect ? rect.left + rect.width / 2 : clientX
+    const startY = rect ? rect.top + rect.height / 2 : clientY
+
+    altDragRef.current = { sourceId: nodeId, startX, startY }
+    setAltDragLine({ x1: startX, y1: startY, x2: clientX, y2: clientY })
+
+    const clearHover = () => {
+      if (altHoverTargetRef.current) {
+        document.querySelector(`.react-flow__node[data-id="${altHoverTargetRef.current}"]`)
+          ?.classList.remove('alt-drag-target')
+        altHoverTargetRef.current = null
+      }
+    }
+
+    const onMove = (e: PointerEvent) => {
+      setAltDragLine((prev) => prev ? { ...prev, x2: e.clientX, y2: e.clientY } : null)
+
+      clearHover()
+      const el = document.elementFromPoint(e.clientX, e.clientY) as Element | null
+      const nodeWrapper = el?.closest('.react-flow__node[data-id]')
+      const targetId = nodeWrapper?.getAttribute('data-id')
+      if (targetId && targetId !== altDragRef.current?.sourceId) {
+        nodeWrapper?.classList.add('alt-drag-target')
+        altHoverTargetRef.current = targetId
+      }
+    }
+
+    const onUp = (e: PointerEvent) => {
+      document.removeEventListener('pointermove', onMove)
+      document.removeEventListener('pointerup', onUp)
+      clearHover()
+
+      const drag = altDragRef.current
+      altDragRef.current = null
+      setAltDragLine(null)
+      if (!drag) return
+
+      const el = document.elementFromPoint(e.clientX, e.clientY) as Element | null
+      const nodeWrapper = el?.closest('.react-flow__node[data-id]')
+      const targetId = nodeWrapper?.getAttribute('data-id')
+      if (targetId && targetId !== drag.sourceId) {
+        const kind = resolveEdgeKind(drag.sourceId, targetId)
+        useWorkflowStore.getState().addEdge(drag.sourceId, targetId, kind)
+      }
+    }
+
+    document.addEventListener('pointermove', onMove)
+    document.addEventListener('pointerup', onUp)
+  }, [])
+
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(storeNodes, showNodeDetails, false, () => {}))
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership'), edgeStyle))
 
   // Sync store -> React Flow via React lifecycle
   useEffect(() => {
     setNodes((currentNodes) => {
       const selectedIds = new Set(currentNodes.filter((node) => node.selected).map((node) => node.id))
-      return toFlowNodes(storeNodes, showNodeDetails).map((node) => ({
+      return toFlowNodes(storeNodes, showNodeDetails, isAltDown, handleAltDragStart).map((node) => ({
         ...node,
         selected: selectedIds.has(node.id),
       }))
     })
-  }, [storeNodes, showNodeDetails, setNodes])
+  }, [storeNodes, showNodeDetails, isAltDown, handleAltDragStart, setNodes])
 
   useEffect(() => {
     setEdges(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership'), edgeStyle))
@@ -247,7 +311,6 @@ function CanvasInner() {
 
   const containerRef = useRef<HTMLDivElement>(null)
   const [pendingNodeType, setPendingNodeType] = useState<NodeType | null>(null)
-  const [pendingConnectionSourceId, setPendingConnectionSourceId] = useState<string | null>(null)
   const [ghostPos, setGhostPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
   const lastPointerPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
 
@@ -270,9 +333,13 @@ function CanvasInner() {
       r: 'role', c: 'context', s: 'step', d: 'decision', o: 'output', n: 'note',
       ㄱ: 'role', ㅊ: 'context', ㄴ: 'step', ㅇ: 'decision', ㅐ: 'output', ㅜ: 'note',
     }
-    const handler = (e: KeyboardEvent) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       if (e.target instanceof HTMLElement && e.target.closest('[role="dialog"]')) return
+      if (e.key === 'Alt') {
+        setIsAltDown(true)
+        return
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         const { canUndo, undo } = useWorkflowStore.getState()
         if (canUndo) {
@@ -283,14 +350,20 @@ function CanvasInner() {
       }
       if (e.key === 'Escape' || e.key === 'ㅂ') {
         setPendingNodeType(null)
-        setPendingConnectionSourceId(null)
         return
       }
       const type = keyMap[e.key.toLowerCase()] || keyMap[e.key]
       if (type) setPendingNodeType(type)
     }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Alt') setIsAltDown(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+    }
   }, [])
 
   useEffect(() => {
@@ -318,36 +391,11 @@ function CanvasInner() {
   )
 
   const onNodeClick = useCallback(
-    (event: React.MouseEvent, node: Node) => {
+    (_event: React.MouseEvent, node: Node) => {
       if (pendingNodeType) return
-
-      if (event.metaKey || event.ctrlKey) {
-        setPendingConnectionSourceId(null)
-        useWorkflowStore.getState().selectNode(node.id)
-        return
-      }
-
-      if (pendingConnectionSourceId) {
-        if (pendingConnectionSourceId === node.id) {
-          setPendingConnectionSourceId(null)
-          useWorkflowStore.getState().selectNode(node.id)
-          return
-        }
-
-        if (isValidConnection({ id: `click-${pendingConnectionSourceId}-${node.id}`, source: pendingConnectionSourceId, target: node.id })) {
-          const kind = resolveEdgeKind(pendingConnectionSourceId, node.id)
-          useWorkflowStore.getState().addEdge(pendingConnectionSourceId, node.id, kind)
-        }
-
-        setPendingConnectionSourceId(null)
-        useWorkflowStore.getState().selectNode(node.id)
-        return
-      }
-
-      setPendingConnectionSourceId(node.id)
       useWorkflowStore.getState().selectNode(node.id)
     },
-    [isValidConnection, pendingConnectionSourceId, pendingNodeType]
+    [pendingNodeType]
   )
 
   const onPaneClick = useCallback((event: React.MouseEvent) => {
@@ -361,17 +409,10 @@ function CanvasInner() {
       return
     }
 
-    if (pendingConnectionSourceId) {
-      setPendingConnectionSourceId(null)
-      useWorkflowStore.getState().selectNode(null)
-      setNodes((currentNodes) => currentNodes.map((node) => ({ ...node, selected: false })))
-      return
-    }
-
     useWorkflowStore.getState().selectNode(null)
     useWorkflowStore.getState().selectEdge(null)
     setNodes((currentNodes) => currentNodes.map((node) => ({ ...node, selected: false })))
-  }, [pendingConnectionSourceId, pendingNodeType, screenToFlowPosition, setNodes])
+  }, [pendingNodeType, screenToFlowPosition, setNodes])
 
   const ghostConfig: Record<string, { tag: string; label: string; border: string; text: string; bg: string }> = {
     role: { tag: 'ROLE', label: 'Role', border: 'border-l-[--color-node-role]', text: 'text-[--color-node-role]', bg: '#1a1508' },
@@ -388,8 +429,23 @@ function CanvasInner() {
       role="application"
       aria-label="Workflow canvas"
       className="h-full w-full relative"
-      style={{ cursor: pendingNodeType || pendingConnectionSourceId ? 'crosshair' : undefined }}
+      style={{ cursor: pendingNodeType || isAltDown ? 'crosshair' : undefined }}
     >
+      {/* Alt 드래그 연결선 오버레이 */}
+      {altDragLine && (
+        <svg
+          style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 9999 }}
+        >
+          <line
+            x1={altDragLine.x1} y1={altDragLine.y1}
+            x2={altDragLine.x2} y2={altDragLine.y2}
+            stroke="#505058"
+            strokeWidth={2}
+            strokeDasharray="6 3"
+          />
+          <circle cx={altDragLine.x1} cy={altDragLine.y1} r={4} fill="#505058" />
+        </svg>
+      )}
       {/* Ghost node - mimics actual node appearance */}
       {pendingNodeType && (() => {
         const cfg = ghostConfig[pendingNodeType]
@@ -406,11 +462,6 @@ function CanvasInner() {
           </div>
         )
       })()}
-      {pendingConnectionSourceId && !pendingNodeType && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-sm border border-[--color-border] bg-[--color-surface-raised] text-[10px] text-[--color-text-secondary] font-medium tracking-wide">
-          대상 노드를 클릭하세요
-        </div>
-      )}
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -435,7 +486,11 @@ function CanvasInner() {
           edgeStyle === 'straight' ? ConnectionLineType.Straight :
           ConnectionLineType.Bezier
         }
-        selectionOnDrag
+        nodesDraggable={!isAltDown}
+        panOnDrag={!isAltDown}
+        panOnScroll
+        panOnScrollMode={PanOnScrollMode.Free}
+        selectionOnDrag={!isAltDown}
         selectionKeyCode={['Shift']}
         multiSelectionKeyCode={['Meta', 'Control']}
         defaultViewport={{ x: 0, y: 0, zoom: 1 }}
@@ -460,7 +515,10 @@ function CanvasInner() {
           className="!bg-[#0c0c0e] !border-[--color-border-subtle] !rounded-sm"
         />
       </ReactFlow>
-      <style>{`.react-flow__nodesselection-rect { border-color: transparent !important; background: transparent !important; }`}</style>
+      <style>{`
+        .react-flow__nodesselection-rect { border-color: transparent !important; background: transparent !important; }
+        .react-flow__node.alt-drag-target > div { outline: 2px solid #6a9fff !important; outline-offset: 2px; }
+      `}</style>
     </div>
   )
 }
