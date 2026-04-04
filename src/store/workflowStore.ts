@@ -1,8 +1,9 @@
 import { create } from 'zustand'
 import { createDefaultProperties, inferWorkflowEdgeKind, normalizeWorkflowEdges } from '../types'
 import { autoLayout } from '../engine/autoLayout'
+import { deriveNodeCounter } from '../workflowPersistence'
 import type { LayoutMode } from '../engine/autoLayout'
-import type { WorkflowNode, WorkflowEdge, WorkflowEdgeKind, NodeType, NodeProperties, ExecutionMode, EdgeStyle } from '../types'
+import type { WorkflowNode, WorkflowEdge, WorkflowEdgeKind, NodeType, NodeProperties, ExecutionMode, EdgeStyle, WorkflowSnapshotData } from '../types'
 
 interface WorkflowSnapshot {
   nodes: WorkflowNode[]
@@ -10,6 +11,7 @@ interface WorkflowSnapshot {
   selectedNodeId: string | null
   workflowName: string
   nodeCounter: number
+  executionMode: ExecutionMode
 }
 
 function createOwnershipEdge(roleId: string): WorkflowEdge {
@@ -51,6 +53,7 @@ interface WorkflowState {
   layoutTrigger: number
   layoutMode: LayoutMode
   canUndo: boolean
+  isDirty: boolean
 
   addNode: (type: NodeType, position: { x: number; y: number }) => void
   removeNode: (id: string) => void
@@ -68,6 +71,8 @@ interface WorkflowState {
   setShowNodeDetails: (show: boolean) => void
   setEdgeStyle: (style: EdgeStyle) => void
   clearWorkflow: () => void
+  markClean: () => void
+  replaceWorkflow: (snapshot: WorkflowSnapshotData, options?: { markDirty?: boolean }) => void
   loadWorkflow: (nodes: WorkflowNode[], edges: WorkflowEdge[], name: string) => void
   executionMode: ExecutionMode
   setExecutionMode: (mode: ExecutionMode) => void
@@ -96,6 +101,54 @@ function createSnapshot(state: WorkflowState): WorkflowSnapshot {
     selectedNodeId: state.selectedNodeId,
     workflowName: state.workflowName,
     nodeCounter: state.nodeCounter,
+    executionMode: state.executionMode,
+  }
+}
+
+function normalizeSnapshot(snapshot: WorkflowSnapshotData): WorkflowSnapshotData {
+  const normalizedNodes = snapshot.nodes.some((node) => node.type === 'orchestrator')
+    ? snapshot.nodes.map((node) => ({
+        ...node,
+        position: { ...node.position },
+        properties: { ...node.properties },
+      }))
+    : [{ ...ORCHESTRATOR_NODE }, ...snapshot.nodes.map((node) => ({
+        ...node,
+        position: { ...node.position },
+        properties: { ...node.properties },
+      }))]
+
+  const normalizedEdges = ensureRoleOwnershipEdges(
+    normalizedNodes,
+    normalizeWorkflowEdges(snapshot.edges.map((edge) => ({ ...edge })), normalizedNodes),
+  )
+
+  return {
+    nodes: normalizedNodes,
+    edges: normalizedEdges,
+    workflowName: snapshot.workflowName,
+    nodeCounter: snapshot.nodeCounter,
+    executionMode: snapshot.executionMode,
+  }
+}
+
+function createReplacementState(
+  snapshot: WorkflowSnapshotData,
+  options?: { markDirty?: boolean },
+): Partial<WorkflowState> {
+  const normalizedSnapshot = normalizeSnapshot(snapshot)
+
+  return {
+    nodes: normalizedSnapshot.nodes,
+    edges: normalizedSnapshot.edges,
+    history: [],
+    selectedNodeId: null,
+    selectedEdgeId: null,
+    workflowName: normalizedSnapshot.workflowName,
+    nodeCounter: normalizedSnapshot.nodeCounter,
+    executionMode: normalizedSnapshot.executionMode,
+    canUndo: false,
+    isDirty: options?.markDirty !== false,
   }
 }
 
@@ -111,6 +164,7 @@ function withHistory(
     ...update,
     history: [...state.history, createSnapshot(state)],
     canUndo: true,
+    isDirty: true,
   }
 }
 
@@ -129,6 +183,7 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
   layoutTrigger: 0,
   layoutMode: 'bfs' as LayoutMode,
   canUndo: false,
+  isDirty: false,
   executionMode: 'claude-team' as ExecutionMode,
 
   addNode: (type, position) =>
@@ -236,25 +291,28 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
       showOwnershipEdges: false,
       nodeCounter: 0,
       canUndo: false,
+      isDirty: false,
     }),
+
+  markClean: () => set({ isDirty: false }),
+
+  replaceWorkflow: (snapshot, options) =>
+    set(() => createReplacementState(snapshot, options)),
 
   loadWorkflow: (nodes, edges, name) =>
-    set(() => {
-      const normalizedNodes = nodes.some((n) => n.type === 'orchestrator') ? nodes : [{ ...ORCHESTRATOR_NODE }, ...nodes]
-      const normalizedEdges = ensureRoleOwnershipEdges(normalizedNodes, normalizeWorkflowEdges(edges, normalizedNodes))
+    set((state) => createReplacementState({
+      nodes,
+      edges,
+      workflowName: name,
+      nodeCounter: deriveNodeCounter(nodes, state.nodeCounter),
+      executionMode: state.executionMode,
+    }, { markDirty: false })),
 
-      return {
-        nodes: normalizedNodes,
-        edges: normalizedEdges,
-        history: [],
-        selectedNodeId: null,
-        selectedEdgeId: null,
-        workflowName: name,
-        canUndo: false,
-      }
+  setExecutionMode: (mode) =>
+    set((state) => {
+      if (state.executionMode === mode) return state
+      return withHistory(state, { executionMode: mode })
     }),
-
-  setExecutionMode: (mode) => set({ executionMode: mode }),
 
   requestLayout: () =>
     set((state) => ({
@@ -280,8 +338,10 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
 
       return {
         ...previous,
+        selectedEdgeId: null,
         history: nextHistory,
         canUndo: nextHistory.length > 0,
+        isDirty: state.isDirty,
       }
     }),
 }))

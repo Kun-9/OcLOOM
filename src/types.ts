@@ -69,6 +69,20 @@ export interface WorkflowEdge {
   maxIterations?: number  // feedback 전용, 기본값 3
 }
 
+export type ExecutionMode = 'claude-team' | 'sub-agent'
+
+export interface WorkflowSnapshotData {
+  nodes: WorkflowNode[]
+  edges: WorkflowEdge[]
+  workflowName: string
+  nodeCounter: number
+  executionMode: ExecutionMode
+}
+
+export interface DraftWorkflowSnapshot extends WorkflowSnapshotData {
+  savedAt: string
+}
+
 export function inferWorkflowEdgeKind(
   edge: Pick<WorkflowEdge, 'source' | 'target'>,
   nodes: WorkflowNode[],
@@ -100,11 +114,11 @@ export interface Workflow {
   description: string
   nodes: WorkflowNode[]
   edges: WorkflowEdge[]
+  nodeCounter?: number
+  executionMode?: ExecutionMode
   createdAt: string
   updatedAt: string
 }
-
-export type ExecutionMode = 'claude-team' | 'sub-agent'
 
 export interface Skill {
   id: string
