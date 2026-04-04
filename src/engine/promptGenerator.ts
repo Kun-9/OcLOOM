@@ -43,6 +43,40 @@ export interface GeneratedPrompt {
   content: string
 }
 
+function cycleNodeLabel(node: WorkflowNode | undefined): string {
+  if (!node) return 'Unknown node'
+  if (node.type === 'role') return roleName(node) || node.id
+  return node.title || node.id
+}
+
+function buildCycleErrorContent(cyclePath: string[], nodeMap: Map<string, WorkflowNode>): string {
+  if (cyclePath.length === 0) {
+    return '⚠️ Error: Workflow contains a cycle. Please remove circular connections.'
+  }
+
+  const cycleSummary = cyclePath
+    .map((nodeId) => `${cycleNodeLabel(nodeMap.get(nodeId))} [${nodeId}]`)
+    .join(' → ')
+  const problemEdges = cyclePath
+    .slice(0, -1)
+    .map((nodeId, index) => {
+      const nextId = cyclePath[index + 1]
+      return `- ${cycleNodeLabel(nodeMap.get(nodeId))} [${nodeId}] -> ${cycleNodeLabel(nodeMap.get(nextId))} [${nextId}]`
+    })
+
+  return [
+    '⚠️ Error: Workflow contains a cycle in execution flow.',
+    '',
+    'Problem path:',
+    cycleSummary,
+    '',
+    'Problem connections:',
+    ...problemEdges,
+    '',
+    'Remove or reroute one of the execution connections above.',
+  ].join('\n')
+}
+
 export function generatePrompts(nodes: WorkflowNode[], edges: WorkflowEdge[]): GeneratedPrompt[] {
   if (nodes.length === 0) return []
 
@@ -59,9 +93,14 @@ export function generatePrompts(nodes: WorkflowNode[], edges: WorkflowEdge[]): G
   const ownershipEdges = activeEdges.filter((edge) => edge.kind === 'ownership')
   const feedbackEdges = activeEdges.filter((edge) => edge.kind === 'feedback')
 
-  const { sorted, hasCycle } = topologicalSort(nodeIds, executionEdges)
+  const { sorted, hasCycle, cyclePath } = topologicalSort(nodeIds, executionEdges)
   if (hasCycle) {
-    return [{ id: 'error', label: 'Error', type: 'orchestrator', content: '⚠️ Error: Workflow contains a cycle. Please remove circular connections.' }]
+    return [{
+      id: 'error',
+      label: 'Error',
+      type: 'orchestrator',
+      content: buildCycleErrorContent(cyclePath, nodeMap),
+    }]
   }
 
   const adjacency = buildAdjacency(executionEdges)
