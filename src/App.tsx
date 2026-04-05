@@ -1,6 +1,6 @@
-import { createHashRouter, RouterProvider, NavLink, Outlet } from 'react-router-dom'
+import { createHashRouter, RouterProvider, NavLink, Outlet, Navigate } from 'react-router-dom'
 import { CanvasPage } from './pages/CanvasPage'
-import { SkillsPage } from './pages/SkillsPage'
+import { LibraryPage } from './pages/LibraryPage'
 import { SettingsPage } from './pages/SettingsPage'
 
 function Layout() {
@@ -13,9 +13,9 @@ function Layout() {
         <NavLink to="/" end className={({ isActive }) =>
           `px-3 py-1.5 text-xs font-medium tracking-wide uppercase transition-colors ${isActive ? 'text-[--color-text-primary] bg-[--color-surface-raised]' : 'text-[--color-text-muted] hover:text-[--color-text-secondary]'}`
         }>Canvas</NavLink>
-        <NavLink to="/skills" className={({ isActive }) =>
+        <NavLink to="/library" className={({ isActive }) =>
           `px-3 py-1.5 text-xs font-medium tracking-wide uppercase transition-colors ${isActive ? 'text-[--color-text-primary] bg-[--color-surface-raised]' : 'text-[--color-text-muted] hover:text-[--color-text-secondary]'}`
-        }>Skills</NavLink>
+        }>Library</NavLink>
         <NavLink to="/settings" className={({ isActive }) =>
           `px-3 py-1.5 text-xs font-medium tracking-wide uppercase transition-colors ${isActive ? 'text-[--color-text-primary] bg-[--color-surface-raised]' : 'text-[--color-text-muted] hover:text-[--color-text-secondary]'}`
         }>Settings</NavLink>
@@ -33,7 +33,8 @@ const router = createHashRouter([
     element: <Layout />,
     children: [
       { index: true, element: <CanvasPage /> },
-      { path: 'skills', element: <SkillsPage /> },
+      { path: 'library', element: <LibraryPage /> },
+      { path: 'skills', element: <Navigate to="/library" replace /> },
       { path: 'settings', element: <SettingsPage /> },
     ],
   },

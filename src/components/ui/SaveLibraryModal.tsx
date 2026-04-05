@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Modal } from './Modal'
 
-interface SaveSkillModalProps {
+interface SaveLibraryModalProps {
   onSave: (name: string, category: string) => Promise<void>
   onClose: () => void
 }
 
-export function SaveSkillModal({ onSave, onClose }: SaveSkillModalProps) {
+export function SaveLibraryModal({ onSave, onClose }: SaveLibraryModalProps) {
   const [name, setName] = useState('')
   const [category, setCategory] = useState('')
   const [saving, setSaving] = useState(false)
@@ -37,28 +37,28 @@ export function SaveSkillModal({ onSave, onClose }: SaveSkillModalProps) {
   }
 
   return (
-    <Modal onClose={onClose} title="Save">
+    <Modal onClose={onClose} title="Save to Library">
       {saved ? (
         <div className="px-4 py-8 text-center text-xs text-[--color-node-step] tracking-wide">
-          Skill saved
+          Saved to Library
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="p-4 flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <label htmlFor="save-skill-name" className="text-[10px] text-[--color-text-muted] tracking-widest uppercase">Name</label>
+            <label htmlFor="save-library-name" className="text-[10px] text-[--color-text-muted] tracking-widest uppercase">Name</label>
             <input
-              id="save-skill-name"
+              id="save-library-name"
               ref={nameInputRef}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="my-skill"
+              placeholder="my-workflow"
               className="bg-[--color-surface] border border-[--color-border] rounded-sm px-2 py-1.5 text-xs text-[--color-text-primary] focus:outline-none focus:border-[--color-accent] transition-colors font-sans"
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="save-skill-category" className="text-[10px] text-[--color-text-muted] tracking-widest uppercase">Category</label>
+            <label htmlFor="save-library-category" className="text-[10px] text-[--color-text-muted] tracking-widest uppercase">Category</label>
             <input
-              id="save-skill-category"
+              id="save-library-category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               placeholder="general"
@@ -71,7 +71,7 @@ export function SaveSkillModal({ onSave, onClose }: SaveSkillModalProps) {
               disabled={!name.trim() || saving}
               className="flex-1 px-3 py-1.5 text-[10px] rounded-sm bg-[--color-accent] text-white font-medium tracking-wide hover:opacity-90 transition-opacity disabled:opacity-40"
             >
-              {saving ? 'Saving…' : 'Save'}
+              {saving ? 'Saving…' : 'Save to Library'}
             </button>
             <button
               type="button"

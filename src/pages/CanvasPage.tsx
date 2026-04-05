@@ -5,13 +5,16 @@ import { DraftRestoreBanner } from '../components/canvas/DraftRestoreBanner'
 import { NodePalette } from '../components/canvas/NodePalette'
 import { PropertiesPanel } from '../components/canvas/PropertiesPanel'
 import { PromptPreview } from '../components/canvas/PromptPreview'
-import { SaveSkillModal } from '../components/ui/SaveSkillModal'
+import { SaveLibraryModal } from '../components/ui/SaveLibraryModal'
+import { TemplateModal } from '../components/ui/TemplateModal'
 import { useOverwriteGuard } from '../components/ui/useOverwriteGuard'
 import { useWorkflowStore } from '../store/workflowStore'
 import { apiClient } from '../api/client'
 import { generatePrompts } from '../engine/promptGenerator'
+import { TEMPLATES } from '../engine/templates'
 import { buildImportedWorkflowSnapshot, clearDraftSnapshot, isDefaultWorkflowSnapshot, readDraftSnapshot, writeDraftSnapshot } from '../workflowPersistence'
 import type { DraftWorkflowSnapshot, Skill, WorkflowSnapshotData } from '../types'
+import type { WorkflowTemplate } from '../engine/templates'
 
 const CLEAR_WARNING_MESSAGE = '저장되지 않은 변경사항이 있습니다. 초기화하면 작업이 사라집니다.'
 const IMPORT_WARNING_MESSAGE = '저장되지 않은 변경사항이 있습니다. 파일을 불러오면 현재 작업이 사라집니다.'
@@ -62,10 +65,28 @@ function Toolbar() {
     isDirty,
   } = useWorkflowStore()
 
-  const [showSaveSkillModal, setShowSaveSkillModal] = useState(false)
+  const [showSaveLibraryModal, setShowSaveLibraryModal] = useState(false)
+  const [showTemplateModal, setShowTemplateModal] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const exportRef = useRef<HTMLDivElement>(null)
   const { requestOverwrite, confirmDialog } = useOverwriteGuard(isDirty)
+
+  const handleLoadTemplate = (template: WorkflowTemplate) => {
+    setShowTemplateModal(false)
+    requestOverwrite({
+      message: '저장되지 않은 변경사항이 있습니다. 템플릿을 불러오면 현재 작업이 사라집니다.',
+      action: () => {
+        replaceWorkflow({
+          nodes: template.nodes,
+          edges: template.edges,
+          workflowName: template.name,
+          nodeCounter: template.nodes.length + 5,
+          executionMode,
+        }, { markDirty: false })
+        clearDraftSnapshot()
+      },
+    })
+  }
 
   const createCurrentSnapshot = () => createWorkflowSnapshotData(
     workflowName,
@@ -213,13 +234,23 @@ function Toolbar() {
       <button type="button" onClick={handleOpen} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] hover:text-[--color-text-primary] text-[--color-text-secondary] font-medium tracking-wide transition-colors">
         Import
       </button>
-      <button type="button" onClick={() => setShowSaveSkillModal(true)} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] hover:text-[--color-text-primary] text-[--color-text-secondary] font-medium tracking-wide transition-colors">
-        Save
+      <button type="button" onClick={() => setShowTemplateModal(true)} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] hover:text-[--color-text-primary] text-[--color-text-secondary] font-medium tracking-wide transition-colors">
+        Templates
       </button>
-      {showSaveSkillModal && (
-        <SaveSkillModal
+      <button type="button" onClick={() => setShowSaveLibraryModal(true)} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] hover:text-[--color-text-primary] text-[--color-text-secondary] font-medium tracking-wide transition-colors">
+        Save to Library
+      </button>
+      {showSaveLibraryModal && (
+        <SaveLibraryModal
           onSave={handleSaveSkillSubmit}
-          onClose={() => setShowSaveSkillModal(false)}
+          onClose={() => setShowSaveLibraryModal(false)}
+        />
+      )}
+      {showTemplateModal && (
+        <TemplateModal
+          templates={TEMPLATES}
+          onSelect={handleLoadTemplate}
+          onClose={() => setShowTemplateModal(false)}
         />
       )}
       <button type="button" onClick={requestLayout} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] hover:text-[--color-text-primary] text-[--color-text-secondary] font-medium tracking-wide transition-colors">
