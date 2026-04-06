@@ -3,3 +3,5 @@ dist
 .vercel
 .idea
 .omc
+.DS_Store
+docs/superpowers/
