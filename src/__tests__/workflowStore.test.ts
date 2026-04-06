@@ -17,13 +17,18 @@ describe('workflowStore', () => {
       edges: [],
       history: [],
       selectedNodeId: null,
+      selectedEdgeId: null,
       workflowName: 'Untitled',
       showOwnershipEdges: false,
+      showNodeDetails: false,
+      edgeStyle: 'smoothstep',
       nodeCounter: 0,
       fitViewTrigger: 0,
       layoutTrigger: 0,
       layoutMode: 'bfs',
       canUndo: false,
+      isDirty: false,
+      executionMode: 'claude-team',
     })
   })
 
@@ -46,12 +51,13 @@ describe('workflowStore', () => {
   it('adds a role node', () => {
     const { addNode } = useWorkflowStore.getState()
     addNode('role', { x: 100, y: 200 })
-    const { nodes, edges, canUndo } = useWorkflowStore.getState()
+    const { nodes, edges, canUndo, isDirty } = useWorkflowStore.getState()
     const roleNodes = nodes.filter((n) => n.type === 'role')
     expect(roleNodes).toHaveLength(1)
     expect(roleNodes[0].position).toEqual({ x: 100, y: 200 })
     expect(edges.find((edge) => edge.source === 'orchestrator' && edge.target === roleNodes[0].id)?.kind).toBe('ownership')
     expect(canUndo).toBe(true)
+    expect(isDirty).toBe(true)
   })
 
   it('allows multiple role nodes', () => {
@@ -165,6 +171,41 @@ describe('workflowStore', () => {
     expect(state.edges).toHaveLength(0)
     expect(state.canUndo).toBe(false)
     expect(state.history).toHaveLength(0)
+    expect(state.isDirty).toBe(false)
+  })
+
+  it('replaceWorkflow restores nodeCounter and executionMode', () => {
+    useWorkflowStore.getState().replaceWorkflow({
+      nodes: [
+        {
+          id: 'orchestrator',
+          type: 'orchestrator',
+          title: 'Loaded Orchestrator',
+          description: '',
+          properties: { mission: '', goal: '' },
+          position: { x: 300, y: 30 },
+        },
+        {
+          id: 'node-7',
+          type: 'role',
+          title: 'Reviewer',
+          description: '',
+          properties: { persona: '', expertise: '', constraints: '' },
+          position: { x: 0, y: 100 },
+        },
+      ],
+      edges: [],
+      workflowName: 'Restored',
+      nodeCounter: 7,
+      executionMode: 'sub-agent',
+    }, { markDirty: false })
+
+    const state = useWorkflowStore.getState()
+    expect(state.workflowName).toBe('Restored')
+    expect(state.nodeCounter).toBe(7)
+    expect(state.executionMode).toBe('sub-agent')
+    expect(state.isDirty).toBe(false)
+    expect(state.edges.find((edge) => edge.source === 'orchestrator' && edge.target === 'node-7')?.kind).toBe('ownership')
   })
 
   it('loadWorkflow adds orchestrator if missing', () => {
@@ -330,5 +371,35 @@ describe('workflowStore', () => {
     const state = useWorkflowStore.getState()
     expect(state.canUndo).toBe(false)
     expect(state.history).toHaveLength(0)
+    expect(state.isDirty).toBe(false)
+  })
+
+  it('derives nodeCounter when loadWorkflow omits it', () => {
+    useWorkflowStore.getState().loadWorkflow(
+      [
+        {
+          id: 'orchestrator',
+          type: 'orchestrator' as const,
+          title: 'Loaded Orchestrator',
+          description: '',
+          properties: { mission: '', goal: '' },
+          position: { x: 300, y: 30 },
+        },
+        {
+          id: 'node-12',
+          type: 'step' as const,
+          title: 'Loaded Step',
+          description: '',
+          properties: { action: '', details: '', perspective: '', expectedOutput: '' },
+          position: { x: 0, y: 100 },
+        },
+      ],
+      [],
+      'Loaded Workflow',
+    )
+
+    const state = useWorkflowStore.getState()
+    expect(state.nodeCounter).toBe(12)
+    expect(state.isDirty).toBe(false)
   })
 })
