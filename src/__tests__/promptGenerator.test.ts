@@ -96,6 +96,10 @@ describe('generatePrompts', () => {
     ]
     const result = generatePrompts(nodes, edges)
     expect(result[0].content).toContain('Error')
+    expect(result[0].content).toContain('Problem path:')
+    expect(result[0].content).toContain('A [1] → B [2] → A [1]')
+    expect(result[0].content).toContain('- A [1] -> B [2]')
+    expect(result[0].content).toContain('- B [2] -> A [1]')
   })
 
   it('excludes note nodes', () => {
