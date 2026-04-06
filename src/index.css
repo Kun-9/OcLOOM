@@ -14,6 +14,14 @@
   --color-text-muted: #4a4a4e;
   --color-edge: #505058;
   --color-accent: #4a9eff;
+  --color-edge-execution-selected: #8888cc;
+  --color-edge-ownership: #6a6a72;
+  --color-edge-ownership-selected: #9090a0;
+  --color-edge-feedback: #a89320;
+  --color-edge-feedback-selected: #d4b530;
+  --color-feedback-surface: #1c0a00;
+  --color-feedback-label: #f97316;
+  --color-feedback-label-selected: #fb923c;
 
   --color-node-orchestrator: #e8364e;
   --color-node-role: #d4912a;
@@ -45,7 +53,6 @@ button, [role="button"] {
   --xy-node-boxshadow-hover-default: none !important;
   --xy-node-boxshadow-selected: none !important;
   --xy-node-boxshadow-selected-default: none !important;
-  background-color: transparent !important;
   background: transparent !important;
   border: none !important;
   padding: 0 !important;
@@ -98,12 +105,63 @@ button, [role="button"] {
   border-color: #4a9eff !important;
   background: #4a9eff !important;
 }
-.react-flow__edge-path {
-  stroke: #606068 !important;
+
+.workflow-edge .react-flow__edge-path,
+.workflow-feedback-edge__path,
+.workflow-feedback-edge__label {
+  transition: stroke 120ms ease, stroke-width 120ms ease, stroke-opacity 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.react-flow__edge.workflow-edge--execution .react-flow__edge-path {
+  stroke: var(--color-edge) !important;
   stroke-width: 2 !important;
 }
-.react-flow__edge.animated .react-flow__edge-path {
-  stroke: #606068 !important;
+
+.react-flow__edge.workflow-edge--execution.selected .react-flow__edge-path {
+  stroke: var(--color-edge-execution-selected) !important;
+  stroke-width: 2.5 !important;
+}
+
+.react-flow__edge.workflow-edge--ownership .react-flow__edge-path {
+  stroke: var(--color-edge-ownership) !important;
+  stroke-width: 1 !important;
+  stroke-opacity: 0.3 !important;
+  stroke-dasharray: 5 4;
+}
+
+.react-flow__edge.workflow-edge--ownership.selected .react-flow__edge-path {
+  stroke: var(--color-edge-ownership-selected) !important;
+  stroke-width: 1.5 !important;
+  stroke-opacity: 0.6 !important;
+}
+
+.react-flow__edge.workflow-edge--feedback .workflow-feedback-edge__path {
+  stroke: var(--color-edge-feedback) !important;
+  stroke-width: 2 !important;
+  stroke-dasharray: 6 3;
+}
+
+.react-flow__edge.workflow-edge--feedback.selected .workflow-feedback-edge__path {
+  stroke: var(--color-edge-feedback-selected) !important;
+  stroke-width: 2.5 !important;
+}
+
+.workflow-feedback-edge__label {
+  background: var(--color-feedback-surface);
+  border: 1px solid var(--color-feedback-label);
+  border-radius: 3px;
+  padding: 1px 5px;
+  font-size: 9px;
+  color: var(--color-feedback-label);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  user-select: none;
+}
+
+.react-flow__edge.workflow-edge--feedback.selected .workflow-feedback-edge__label {
+  border-color: var(--color-feedback-label-selected);
+  color: var(--color-feedback-label-selected);
 }
 .react-flow__attribution {
   display: none !important;

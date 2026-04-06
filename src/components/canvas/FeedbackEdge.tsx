@@ -11,7 +11,6 @@ export function FeedbackEdge({
   sourcePosition,
   targetPosition,
   data,
-  selected,
 }: EdgeProps) {
   const maxIterations = (data?.maxIterations as number) ?? 3
   const edgeStyle = (data?.edgeStyle as EdgeStyle) ?? 'bezier'
@@ -23,9 +22,6 @@ export function FeedbackEdge({
     edgeStyle === 'straight' ? getStraightPath(pathArgs) :
     getBezierPath({ ...pathArgs, curvature: 0.6 })
 
-  const strokeColor = selected ? '#d4b530' : '#a89320'
-  const labelColor = selected ? '#fb923c' : '#f97316'
-
   return (
     <>
       {/* 인터랙션용 투명 패스 (클릭 영역) */}
@@ -36,14 +32,11 @@ export function FeedbackEdge({
         strokeWidth={20}
         className="react-flow__edge-interaction"
       />
-      {/* 가시 패스 — className 없이 인라인 스타일만 사용 */}
       <path
         id={id}
         d={edgePath}
         fill="none"
-        stroke={strokeColor}
-        strokeWidth={selected ? 2.5 : 2}
-        strokeDasharray="6 3"
+        className="react-flow__edge-path workflow-feedback-edge__path"
       />
       <EdgeLabelRenderer>
         <div
@@ -54,20 +47,7 @@ export function FeedbackEdge({
           }}
           className="nodrag nopan"
         >
-          <span
-            style={{
-              background: '#1c0a00',
-              border: `1px solid ${labelColor}`,
-              borderRadius: 3,
-              padding: '1px 5px',
-              fontSize: 9,
-              color: labelColor,
-              fontFamily: 'monospace',
-              fontWeight: 600,
-              letterSpacing: '0.05em',
-              userSelect: 'none',
-            }}
-          >
+          <span className="workflow-feedback-edge__label">
             ×{maxIterations}
           </span>
         </div>

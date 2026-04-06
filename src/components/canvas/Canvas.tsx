@@ -27,7 +27,7 @@ import { OutputNode } from '../nodes/OutputNode'
 import { NoteNode } from '../nodes/NoteNode'
 import { FeedbackEdge } from './FeedbackEdge'
 import { topologicalSort } from '../../engine/topologicalSort'
-import type { WorkflowNode, WorkflowEdge, NodeType, EdgeStyle } from '../../types'
+import type { WorkflowNode, WorkflowEdge, WorkflowEdgeKind, NodeType, EdgeStyle } from '../../types'
 
 const nodeTypes: NodeTypes = {
   orchestrator: OrchestratorNode,
@@ -60,6 +60,12 @@ function toFlowNodes(wfNodes: WorkflowNode[], showNodeDetails: boolean, isAltDow
   }))
 }
 
+function getEdgeClassName(kind: WorkflowEdgeKind | undefined): string {
+  if (kind === 'feedback') return 'workflow-edge workflow-edge--feedback'
+  if (kind === 'ownership') return 'workflow-edge workflow-edge--ownership'
+  return 'workflow-edge workflow-edge--execution'
+}
+
 function toFlowEdges(wfEdges: WorkflowEdge[], edgeStyle: EdgeStyle, selectedEdgeId: string | null): Edge[] {
   const flowType = edgeStyle === 'bezier' ? undefined : edgeStyle
   // smoothstep/step 라우팅에서 노드 경계 이격 거리
@@ -74,15 +80,11 @@ function toFlowEdges(wfEdges: WorkflowEdge[], edgeStyle: EdgeStyle, selectedEdge
         source: e.source,
         target: e.target,
         type: 'feedback',
+        className: getEdgeClassName(e.kind),
         selected,
         label: `×${e.maxIterations ?? 3}`,
         data: { maxIterations: e.maxIterations ?? 3, edgeStyle },
         animated: false,
-        style: {
-          stroke: selected ? '#d4b530' : '#a89320',
-          strokeWidth: selected ? 2.5 : 2,
-          strokeDasharray: '6 3',
-        },
       }
     }
     return {
@@ -90,21 +92,11 @@ function toFlowEdges(wfEdges: WorkflowEdge[], edgeStyle: EdgeStyle, selectedEdge
       source: e.source,
       target: e.target,
       type: flowType,
+      className: getEdgeClassName(e.kind),
       selected,
       ...(pathOptions && { pathOptions }),
       label: e.label,
       animated: e.kind !== 'ownership',
-      style: e.kind === 'ownership'
-        ? {
-            stroke: selected ? '#9090a0' : '#6a6a72',
-            strokeWidth: selected ? 1.5 : 1,
-            strokeOpacity: selected ? 0.6 : 0.3,
-            strokeDasharray: '5 4',
-          }
-        : {
-            stroke: selected ? '#8888cc' : '#505058',
-            strokeWidth: selected ? 2.5 : 2,
-          },
     }
   })
 }
