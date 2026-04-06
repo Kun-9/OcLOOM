@@ -60,25 +60,27 @@ function toFlowNodes(wfNodes: WorkflowNode[], showNodeDetails: boolean, isAltDow
   }))
 }
 
-function toFlowEdges(wfEdges: WorkflowEdge[], edgeStyle: EdgeStyle): Edge[] {
+function toFlowEdges(wfEdges: WorkflowEdge[], edgeStyle: EdgeStyle, selectedEdgeId: string | null): Edge[] {
   const flowType = edgeStyle === 'bezier' ? undefined : edgeStyle
   // smoothstep/step 라우팅에서 노드 경계 이격 거리
   const pathOptions = (edgeStyle === 'smoothstep' || edgeStyle === 'step')
     ? { offset: 40, borderRadius: edgeStyle === 'smoothstep' ? 8 : 0 }
     : undefined
   return wfEdges.map((e) => {
+    const selected = e.id === selectedEdgeId
     if (e.kind === 'feedback') {
       return {
         id: e.id,
         source: e.source,
         target: e.target,
         type: 'feedback',
+        selected,
         label: `×${e.maxIterations ?? 3}`,
         data: { maxIterations: e.maxIterations ?? 3, edgeStyle },
         animated: false,
         style: {
-          stroke: '#a89320',
-          strokeWidth: 2,
+          stroke: selected ? '#d4b530' : '#a89320',
+          strokeWidth: selected ? 2.5 : 2,
           strokeDasharray: '6 3',
         },
       }
@@ -88,19 +90,20 @@ function toFlowEdges(wfEdges: WorkflowEdge[], edgeStyle: EdgeStyle): Edge[] {
       source: e.source,
       target: e.target,
       type: flowType,
+      selected,
       ...(pathOptions && { pathOptions }),
       label: e.label,
       animated: e.kind !== 'ownership',
       style: e.kind === 'ownership'
         ? {
-            stroke: '#6a6a72',
-            strokeWidth: 1,
-            strokeOpacity: 0.3,
+            stroke: selected ? '#9090a0' : '#6a6a72',
+            strokeWidth: selected ? 1.5 : 1,
+            strokeOpacity: selected ? 0.6 : 0.3,
             strokeDasharray: '5 4',
           }
         : {
-            stroke: '#505058',
-            strokeWidth: 2,
+            stroke: selected ? '#8888cc' : '#505058',
+            strokeWidth: selected ? 2.5 : 2,
           },
     }
   })
@@ -134,6 +137,7 @@ function CanvasInner() {
   const showOwnershipEdges = useWorkflowStore((s) => s.showOwnershipEdges)
   const showNodeDetails = useWorkflowStore((s) => s.showNodeDetails)
   const edgeStyle = useWorkflowStore((s) => s.edgeStyle)
+  const selectedEdgeId = useWorkflowStore((s) => s.selectedEdgeId)
   const fitViewTrigger = useWorkflowStore((s) => s.fitViewTrigger)
   const layoutTrigger = useWorkflowStore((s) => s.layoutTrigger)
   const { screenToFlowPosition, fitView, getNodes } = useReactFlow()
@@ -141,6 +145,12 @@ function CanvasInner() {
   const altDragRef = useRef<{ sourceId: string; startX: number; startY: number } | null>(null)
   const altHoverTargetRef = useRef<string | null>(null)
   const [altDragLine, setAltDragLine] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null)
+  const [edgeEditState, setEdgeEditState] = useState<{
+    edgeId: string
+    x: number
+    y: number
+    value: string
+  } | null>(null)
 
   const handleAltDragStart = useCallback((nodeId: string, clientX: number, clientY: number) => {
     const nodeEl = document.querySelector(`.react-flow__node[data-id="${nodeId}"]`)
@@ -197,7 +207,27 @@ function CanvasInner() {
   }, [])
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(storeNodes, showNodeDetails, false, () => {}))
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership'), edgeStyle))
+  const [edges, setEdges, onEdgesChangeBase] = useEdgesState<Edge>(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership'), edgeStyle, selectedEdgeId))
+
+  const onEdgesChange = useCallback(
+    (changes: Parameters<typeof onEdgesChangeBase>[0]) => {
+      onEdgesChangeBase(changes)
+      for (const change of changes) {
+        if (change.type === 'select') {
+          // ReactFlow 내부 선택 상태 → store selectedEdgeId 동기화
+          // 이 경로가 Delete 키 선택과 동일한 경로이므로 신뢰할 수 있음
+          const newId = change.selected ? change.id : null
+          const current = useWorkflowStore.getState().selectedEdgeId
+          if (newId !== current) {
+            useWorkflowStore.getState().selectEdge(newId)
+          }
+        } else if (change.type === 'remove') {
+          useWorkflowStore.getState().removeEdge(change.id)
+        }
+      }
+    },
+    [onEdgesChangeBase],
+  )
 
   // Sync store -> React Flow via React lifecycle
   useEffect(() => {
@@ -211,8 +241,8 @@ function CanvasInner() {
   }, [storeNodes, showNodeDetails, isAltDown, handleAltDragStart, setNodes])
 
   useEffect(() => {
-    setEdges(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership'), edgeStyle))
-  }, [storeEdges, showOwnershipEdges, edgeStyle, setEdges])
+    setEdges(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership'), edgeStyle, selectedEdgeId))
+  }, [storeEdges, showOwnershipEdges, edgeStyle, selectedEdgeId, setEdges])
 
   // 레이아웃 트리거: 실제 측정된 노드 크기를 가져와 layoutNodes 호출
   useEffect(() => {
@@ -246,10 +276,32 @@ function CanvasInner() {
 
   const onEdgeClick = useCallback(
     (_: React.MouseEvent, edge: Edge) => {
+      useWorkflowStore.getState().selectEdge(edge.id)
+    },
+    []
+  )
+
+  const commitEdgeLabel = useCallback(() => {
+    if (!edgeEditState) return
+    const trimmed = edgeEditState.value.trim()
+    useWorkflowStore.getState().updateEdgeProperties(edgeEditState.edgeId, {
+      label: trimmed || undefined,
+    })
+    setEdgeEditState(null)
+  }, [edgeEditState])
+
+  const onEdgeDoubleClick = useCallback(
+    (event: React.MouseEvent, edge: Edge) => {
+      event.preventDefault()
       const wfEdge = useWorkflowStore.getState().edges.find((e) => e.id === edge.id)
-      if (wfEdge?.kind === 'feedback') {
-        useWorkflowStore.getState().selectEdge(edge.id)
-      }
+      // ownership 엣지는 레이블 편집 불가
+      if (!wfEdge || wfEdge.kind === 'ownership') return
+      setEdgeEditState({
+        edgeId: edge.id,
+        x: event.clientX,
+        y: event.clientY,
+        value: wfEdge.label ?? '',
+      })
     },
     []
   )
@@ -446,6 +498,32 @@ function CanvasInner() {
           <circle cx={altDragLine.x1} cy={altDragLine.y1} r={4} fill="#505058" />
         </svg>
       )}
+      {/* 엣지 레이블 인라인 편집 입력 */}
+      {edgeEditState && (
+        <div
+          style={{
+            position: 'fixed',
+            left: edgeEditState.x,
+            top: edgeEditState.y,
+            zIndex: 10000,
+            transform: 'translate(-50%, -50%)',
+          }}
+        >
+          <input
+            // eslint-disable-next-line jsx-a11y/no-autofocus
+            autoFocus
+            value={edgeEditState.value}
+            placeholder="Label..."
+            onChange={(e) => setEdgeEditState((prev) => prev ? { ...prev, value: e.target.value } : null)}
+            onBlur={commitEdgeLabel}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur()
+              if (e.key === 'Escape') setEdgeEditState(null)
+            }}
+            className="bg-[--color-surface-raised] border border-[--color-accent] rounded-sm px-2 py-1 text-xs text-[--color-text-primary] focus:outline-none shadow-lg w-36"
+          />
+        </div>
+      )}
       {/* Ghost node - mimics actual node appearance */}
       {pendingNodeType && (() => {
         const cfg = ghostConfig[pendingNodeType]
@@ -473,6 +551,7 @@ function CanvasInner() {
         onNodeDragStop={onNodeDragStop}
         onNodeClick={onNodeClick}
         onEdgeClick={onEdgeClick}
+        onEdgeDoubleClick={onEdgeDoubleClick}
         onMove={onMove}
         onPaneClick={onPaneClick}
         onPaneMouseMove={onPaneMouseMove}

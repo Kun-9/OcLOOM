@@ -63,7 +63,7 @@ interface WorkflowState {
   updateNodeProperties: (id: string, properties: NodeProperties) => void
   addEdge: (source: string, target: string, kind?: WorkflowEdgeKind) => void
   removeEdge: (id: string) => void
-  updateEdgeProperties: (id: string, props: Partial<Pick<WorkflowEdge, 'maxIterations'>>) => void
+  updateEdgeProperties: (id: string, props: Partial<Pick<WorkflowEdge, 'maxIterations' | 'label'>>) => void
   selectNode: (id: string | null) => void
   selectEdge: (id: string | null) => void
   setWorkflowName: (name: string) => void
