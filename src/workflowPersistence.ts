@@ -52,23 +52,12 @@ export function deriveNodeCounter(nodes: WorkflowNode[], fallback = 0): number {
 }
 
 export function isDefaultWorkflowSnapshot(snapshot: WorkflowSnapshotData): boolean {
-  if (snapshot.workflowName !== DEFAULT_WORKFLOW_NAME) return false
-  if (snapshot.nodeCounter !== 0) return false
-  if (snapshot.nodes.length !== 1 || snapshot.edges.length !== 0) return false
-
-  const [node] = snapshot.nodes
-  if (!node || node.type !== 'orchestrator') return false
-
-  return node.id === 'orchestrator'
-    && node.title === 'Orchestrator'
-    && node.description === ''
-    && isPosition(node.position)
-    && node.position.x === 300
-    && node.position.y === 30
-    && 'mission' in node.properties
-    && 'goal' in node.properties
-    && node.properties.mission === ''
-    && node.properties.goal === ''
+  return snapshot.workflowName === DEFAULT_WORKFLOW_NAME
+    && snapshot.nodeCounter === 0
+    && snapshot.nodes.length === 0
+    && snapshot.edges.length === 0
+    && snapshot.mission === ''
+    && snapshot.goal === ''
 }
 
 export function writeDraftSnapshot(snapshot: WorkflowSnapshotData) {
@@ -111,6 +100,8 @@ export function readDraftSnapshot(): DraftWorkflowSnapshot | null {
       executionMode: isExecutionMode(parsed.executionMode)
         ? parsed.executionMode
         : DEFAULT_EXECUTION_MODE,
+      mission: typeof parsed.mission === 'string' ? parsed.mission : '',
+      goal: typeof parsed.goal === 'string' ? parsed.goal : '',
       savedAt: parsed.savedAt,
     }
   } catch {
@@ -134,6 +125,8 @@ export function buildImportedWorkflowSnapshot(
     workflowName: sanitizeWorkflowName(value.workflowName ?? value.name, stripWorkflowFileExtension(fileName)),
     nodeCounter: typeof value.nodeCounter === 'number' ? value.nodeCounter : deriveNodeCounter(value.nodes),
     executionMode: isExecutionMode(value.executionMode) ? value.executionMode : fallbackExecutionMode,
+    mission: typeof value.mission === 'string' ? value.mission : '',
+    goal: typeof value.goal === 'string' ? value.goal : '',
   }
 }
 
@@ -150,5 +143,7 @@ export function buildSkillWorkflowSnapshot(skill: Skill, fallbackExecutionMode: 
       : isExecutionMode(skill.executionMode)
         ? skill.executionMode
         : fallbackExecutionMode,
+    mission: '',
+    goal: '',
   }
 }

@@ -1,5 +1,5 @@
 import { normalizeWorkflowEdges } from '../types'
-import type { WorkflowNode, WorkflowEdge, OrchestratorProperties, RoleProperties, ContextProperties, StepProperties, DecisionProperties, OutputProperties } from '../types'
+import type { WorkflowNode, WorkflowEdge, RoleProperties, ContextProperties, StepProperties, DecisionProperties, OutputProperties } from '../types'
 import { topologicalSort } from './topologicalSort'
 
 /** Get display name for a role: prefer persona over default "Role" title */
@@ -39,7 +39,7 @@ function buildUniqueRoleNames(roleNodes: WorkflowNode[]): Map<string, string> {
 export interface GeneratedPrompt {
   id: string
   label: string
-  type: 'orchestrator' | 'role'
+  type: 'team' | 'role'
   content: string
 }
 
@@ -77,7 +77,17 @@ function buildCycleErrorContent(cyclePath: string[], nodeMap: Map<string, Workfl
   ].join('\n')
 }
 
-export function generatePrompts(nodes: WorkflowNode[], edges: WorkflowEdge[]): GeneratedPrompt[] {
+/** 루트 Role: 다른 role로부터 incoming execution 엣지 없는 role */
+function getRootRoles(roleNodes: WorkflowNode[], executionEdges: WorkflowEdge[]): WorkflowNode[] {
+  const incomingRoleSources = new Set(
+    executionEdges
+      .filter((e) => roleNodes.some((r) => r.id === e.source) && roleNodes.some((r) => r.id === e.target))
+      .map((e) => e.target),
+  )
+  return roleNodes.filter((r) => !incomingRoleSources.has(r.id))
+}
+
+export function generatePrompts(nodes: WorkflowNode[], edges: WorkflowEdge[], mission = '', goal = ''): GeneratedPrompt[] {
   if (nodes.length === 0) return []
 
   const activeNodes = nodes.filter((n) => n.type !== 'note')
@@ -90,7 +100,6 @@ export function generatePrompts(nodes: WorkflowNode[], edges: WorkflowEdge[]): G
     activeNodes,
   )
   const executionEdges = activeEdges.filter((edge) => edge.kind === 'execution')
-  const ownershipEdges = activeEdges.filter((edge) => edge.kind === 'ownership')
   const feedbackEdges = activeEdges.filter((edge) => edge.kind === 'feedback')
 
   const { sorted, hasCycle, cyclePath } = topologicalSort(nodeIds, executionEdges)
@@ -98,7 +107,7 @@ export function generatePrompts(nodes: WorkflowNode[], edges: WorkflowEdge[]): G
     return [{
       id: 'error',
       label: 'Error',
-      type: 'orchestrator',
+      type: 'team',
       content: buildCycleErrorContent(cyclePath, nodeMap),
     }]
   }
@@ -108,11 +117,10 @@ export function generatePrompts(nodes: WorkflowNode[], edges: WorkflowEdge[]): G
 
   const results: GeneratedPrompt[] = []
 
-  const orchestratorNode = activeNodes.find((n) => n.type === 'orchestrator')
   const sortedNodes = sorted
     .map((id) => nodeMap.get(id))
     .filter((node): node is WorkflowNode => !!node)
-  const roleNodes = getOwnedRoleNodes(orchestratorNode, sortedNodes, ownershipEdges)
+  const roleNodes = sortedNodes.filter((node) => node.type === 'role')
   const roleIds = new Set(roleNodes.map((r) => r.id))
 
   // Build unique names for roles with duplicate personas
@@ -121,9 +129,9 @@ export function generatePrompts(nodes: WorkflowNode[], edges: WorkflowEdge[]): G
   // Detect inter-role dependencies (using unique names)
   const roleFlow = detectRoleFlow(roleNodes, adjacency, nodeMap, roleIds, uniqueNames)
 
-  // Generate orchestrator prompt
-  if (orchestratorNode) {
-    results.push(buildOrchestratorPrompt(orchestratorNode, roleNodes, roleFlow, adjacency, nodeMap, roleIds, uniqueNames))
+  // Generate team prompt (orchestrator 역할)
+  if (roleNodes.length > 0) {
+    results.push(buildTeamPrompt(mission, goal, roleNodes, roleFlow, adjacency, nodeMap, roleIds, uniqueNames))
   }
 
   // Generate per-role prompts
@@ -142,8 +150,8 @@ export function generatePrompts(nodes: WorkflowNode[], edges: WorkflowEdge[]): G
 }
 
 // Backward-compatible single prompt
-export function generatePrompt(nodes: WorkflowNode[], edges: WorkflowEdge[]): string {
-  const prompts = generatePrompts(nodes, edges)
+export function generatePrompt(nodes: WorkflowNode[], edges: WorkflowEdge[], mission = '', goal = ''): string {
+  const prompts = generatePrompts(nodes, edges, mission, goal)
   return prompts.map((p) => `# ${p.label}\n\n${p.content}`).join('\n\n---\n\n')
 }
 
@@ -154,26 +162,6 @@ interface RoleFlowInfo {
   roleTitle: string
   upstreamRoles: { id: string; title: string }[]
   downstreamRoles: { id: string; title: string }[]
-}
-
-function getOwnedRoleNodes(
-  orchestratorNode: WorkflowNode | undefined,
-  sortedNodes: WorkflowNode[],
-  ownershipEdges: WorkflowEdge[],
-): WorkflowNode[] {
-  const sortedRoles = sortedNodes.filter((node) => node.type === 'role')
-
-  if (!orchestratorNode) return sortedRoles
-
-  const ownedRoleIds = new Set(
-    ownershipEdges
-      .filter((edge) => edge.source === orchestratorNode.id)
-      .map((edge) => edge.target),
-  )
-
-  return ownedRoleIds.size > 0
-    ? sortedRoles.filter((role) => ownedRoleIds.has(role.id))
-    : sortedRoles
 }
 
 function detectRoleFlow(
@@ -213,7 +201,7 @@ function detectRoleFlow(
       }
     }
 
-    // Also check direct orchestrator → role → role chains
+    // Also check direct role → role chains
     const directDownstream = adjacency.get(role.id) ?? []
     for (const downId of directDownstream) {
       if (roleIds.has(downId) && downId !== role.id) {
@@ -232,10 +220,11 @@ function detectRoleFlow(
   return flowMap
 }
 
-// --- Orchestrator prompt ---
+// --- Team prompt (오케스트레이터 역할) ---
 
-function buildOrchestratorPrompt(
-  orchestratorNode: WorkflowNode,
+function buildTeamPrompt(
+  mission: string,
+  goal: string,
   roleNodes: WorkflowNode[],
   roleFlow: Map<string, RoleFlowInfo>,
   adjacency: Map<string, string[]>,
@@ -243,51 +232,48 @@ function buildOrchestratorPrompt(
   roleIds: Set<string>,
   unames: Map<string, string>
 ): GeneratedPrompt {
-  const orchProps = orchestratorNode.properties as OrchestratorProperties
   const L: string[] = []
 
   L.push('<mission>')
-  if (orchProps.mission) L.push(orchProps.mission)
-  if (orchProps.goal) L.push(`Goal: ${orchProps.goal}`)
+  if (mission) L.push(mission)
+  if (goal) L.push(`Goal: ${goal}`)
   L.push('</mission>')
 
-  if (roleNodes.length > 0) {
-    L.push('')
-    L.push('<team>')
-    roleNodes.forEach((role, i) => {
-      const rp = role.properties as RoleProperties
-      const desc = rp.persona || rp.expertise || 'Team member'
-      L.push(`  <agent id="${i + 1}" name="${unames.get(role.id) ?? roleName(role)}">${desc}</agent>`)
-    })
-    L.push('</team>')
+  L.push('')
+  L.push('<team>')
+  roleNodes.forEach((role, i) => {
+    const rp = role.properties as RoleProperties
+    const desc = rp.persona || rp.expertise || 'Team member'
+    L.push(`  <agent id="${i + 1}" name="${unames.get(role.id) ?? roleName(role)}">${desc}</agent>`)
+  })
+  L.push('</team>')
 
-    L.push('')
-    L.push('<execution_flow>')
-    L.push(buildFlowXml(roleNodes, roleFlow, unames))
-    L.push('</execution_flow>')
+  L.push('')
+  L.push('<execution_flow>')
+  L.push(buildFlowXml(roleNodes, roleFlow, unames))
+  L.push('</execution_flow>')
 
-    const handoffs = buildHandoffProtocol(roleNodes, roleFlow, adjacency, nodeMap, roleIds, unames)
-    if (handoffs.length > 0) {
-      L.push('')
-      L.push('<handoff_protocol>')
-      for (const h of handoffs) L.push(h)
-      L.push('</handoff_protocol>')
-    }
-
+  const handoffs = buildHandoffProtocol(roleNodes, roleFlow, adjacency, nodeMap, roleIds, unames)
+  if (handoffs.length > 0) {
     L.push('')
-    L.push('<rules>')
-    L.push('- Team membership defines ownership only; it does not imply execution order.')
-    L.push('- Execute agents in the flow order above.')
-    L.push('- Each agent receives the previous agent\'s output as input context.')
-    L.push('- Parallel branches execute concurrently; merge points wait for all inputs.')
-    L.push('- Do not skip agents or reorder unless explicitly instructed.')
-    L.push('</rules>')
+    L.push('<handoff_protocol>')
+    for (const h of handoffs) L.push(h)
+    L.push('</handoff_protocol>')
   }
 
+  L.push('')
+  L.push('<rules>')
+  L.push('- Team membership defines ownership only; it does not imply execution order.')
+  L.push('- Execute agents in the flow order above.')
+  L.push('- Each agent receives the previous agent\'s output as input context.')
+  L.push('- Parallel branches execute concurrently; merge points wait for all inputs.')
+  L.push('- Do not skip agents or reorder unless explicitly instructed.')
+  L.push('</rules>')
+
   return {
-    id: orchestratorNode.id,
-    label: orchestratorNode.title || 'Orchestrator',
-    type: 'orchestrator',
+    id: 'team',
+    label: 'Team',
+    type: 'team',
     content: L.join('\n').trimEnd(),
   }
 }
@@ -527,7 +513,7 @@ function buildFallbackPrompt(
   _adjacency: Map<string, string[]>,
   reverseAdj: Map<string, string[]>
 ): GeneratedPrompt | null {
-  const sortedNodes = sorted.map((id) => nodeMap.get(id)!).filter((n) => n && n.type !== 'orchestrator')
+  const sortedNodes = sorted.map((id) => nodeMap.get(id)!).filter((n) => !!n)
   if (sortedNodes.length === 0) return null
 
   const L: string[] = []
@@ -632,7 +618,6 @@ function getReachableNodes(
     const node = nodeMap.get(id)
     if (!node) continue
     if (roleIds.has(id)) continue
-    if (node.type === 'orchestrator') continue
 
     result.push(node)
     toVisit.push(...(adjacency.get(id) ?? []))
@@ -640,3 +625,6 @@ function getReachableNodes(
 
   return result
 }
+
+// getRootRoles는 외부 참조용으로 export
+export { getRootRoles }

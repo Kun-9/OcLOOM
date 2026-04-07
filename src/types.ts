@@ -1,11 +1,6 @@
-export type NodeType = 'orchestrator' | 'role' | 'context' | 'step' | 'decision' | 'output' | 'note'
-export type WorkflowEdgeKind = 'ownership' | 'execution' | 'feedback'
+export type NodeType = 'role' | 'context' | 'step' | 'decision' | 'output' | 'note'
+export type WorkflowEdgeKind = 'execution' | 'feedback'
 export type EdgeStyle = 'bezier' | 'smoothstep' | 'step' | 'straight'
-
-export interface OrchestratorProperties {
-  mission: string
-  goal: string
-}
 
 export interface RoleProperties {
   persona: string
@@ -43,7 +38,6 @@ export interface NoteProperties {
 }
 
 export type NodeProperties =
-  | OrchestratorProperties
   | RoleProperties
   | ContextProperties
   | StepProperties
@@ -77,6 +71,8 @@ export interface WorkflowSnapshotData {
   workflowName: string
   nodeCounter: number
   executionMode: ExecutionMode
+  mission: string
+  goal: string
 }
 
 export interface DraftWorkflowSnapshot extends WorkflowSnapshotData {
@@ -84,16 +80,11 @@ export interface DraftWorkflowSnapshot extends WorkflowSnapshotData {
 }
 
 export function inferWorkflowEdgeKind(
-  edge: Pick<WorkflowEdge, 'source' | 'target'>,
-  nodes: WorkflowNode[],
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _edge: Pick<WorkflowEdge, 'source' | 'target'>,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _nodes: WorkflowNode[],
 ): WorkflowEdgeKind {
-  const sourceNode = nodes.find((node) => node.id === edge.source)
-  const targetNode = nodes.find((node) => node.id === edge.target)
-
-  if (sourceNode?.type === 'orchestrator' && targetNode?.type === 'role') {
-    return 'ownership'
-  }
-
   return 'execution'
 }
 
@@ -132,8 +123,6 @@ export interface Skill {
 
 export function createDefaultProperties(type: NodeType): NodeProperties {
   switch (type) {
-    case 'orchestrator':
-      return { mission: '', goal: '' }
     case 'role':
       return { persona: '', expertise: '', constraints: '' }
     case 'context':

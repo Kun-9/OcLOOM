@@ -3,7 +3,7 @@ import { useWorkflowStore } from '../../store/workflowStore'
 import { generatePrompts } from '../../engine/promptGenerator'
 
 export function PromptPreview() {
-  const { nodes, edges } = useWorkflowStore()
+  const { nodes, edges, mission, goal } = useWorkflowStore()
   const [isExpanded, setIsExpanded] = useState(true)
   const [activeTab, setActiveTab] = useState(0)
   const [copiedSource, setCopiedSource] = useState<string | null>(null)
@@ -21,7 +21,7 @@ export function PromptPreview() {
     return () => document.removeEventListener('mousedown', handler)
   }, [openDropdown])
 
-  const prompts = useMemo(() => generatePrompts(nodes, edges), [nodes, edges])
+  const prompts = useMemo(() => generatePrompts(nodes, edges, mission, goal), [nodes, edges, mission, goal])
   const safeActiveTab = activeTab < prompts.length ? activeTab : 0
   const currentPrompt = prompts[safeActiveTab] ?? null
 
@@ -109,7 +109,7 @@ export function PromptPreview() {
             onClick={() => setActiveTab(i)}
             className={`px-3 py-1.5 text-[10px] font-medium tracking-wide uppercase border-b transition-colors whitespace-nowrap ${
                 i === safeActiveTab
-                ? p.type === 'orchestrator'
+                ? p.type === 'team'
                   ? 'border-[--color-node-orchestrator] text-[--color-node-orchestrator]'
                   : 'border-[--color-node-role] text-[--color-node-role]'
                 : 'border-transparent text-[--color-text-muted] hover:text-[--color-text-secondary]'

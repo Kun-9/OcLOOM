@@ -6,6 +6,8 @@ export interface WorkflowTemplate {
   description: string
   nodes: WorkflowNode[]
   edges: WorkflowEdge[]
+  mission: string
+  goal: string
 }
 
 // --- Template 1: Research → Write → Review ---
@@ -13,18 +15,9 @@ const researchWriteReview: WorkflowTemplate = {
   id: 'research-write-review',
   name: 'Research → Write → Review',
   description: '리서처가 조사한 내용을 작성자가 정리하고 검토자가 품질을 확인하는 순차 파이프라인',
+  mission: 'Content production pipeline with three expert roles',
+  goal: 'Produce high-quality, well-researched content',
   nodes: [
-    {
-      id: 'orchestrator',
-      type: 'orchestrator',
-      title: 'Orchestrator',
-      description: '',
-      properties: {
-        mission: 'Content production pipeline with three expert roles',
-        goal: 'Produce high-quality, well-researched content',
-      },
-      position: { x: 300, y: 0 },
-    },
     {
       id: 't1-role-researcher',
       type: 'role',
@@ -114,9 +107,6 @@ const researchWriteReview: WorkflowTemplate = {
     },
   ],
   edges: [
-    { id: 'edge-orchestrator-t1-role-researcher', source: 'orchestrator', target: 't1-role-researcher', kind: 'ownership' },
-    { id: 'edge-orchestrator-t1-role-writer', source: 'orchestrator', target: 't1-role-writer', kind: 'ownership' },
-    { id: 'edge-orchestrator-t1-role-reviewer', source: 'orchestrator', target: 't1-role-reviewer', kind: 'ownership' },
     { id: 'edge-t1-role-researcher-t1-step-research', source: 't1-role-researcher', target: 't1-step-research', kind: 'execution' },
     { id: 'edge-t1-step-research-t1-role-writer', source: 't1-step-research', target: 't1-role-writer', kind: 'execution' },
     { id: 'edge-t1-role-writer-t1-step-write', source: 't1-role-writer', target: 't1-step-write', kind: 'execution' },
@@ -131,18 +121,9 @@ const codeReview: WorkflowTemplate = {
   id: 'code-review',
   name: 'Code Review Agent',
   description: '코드를 분석하고 개선 사항을 제안하며 테스트 케이스를 작성하는 코드 리뷰 파이프라인',
+  mission: 'Automated code review pipeline',
+  goal: 'Improve code quality through systematic analysis, review, and test generation',
   nodes: [
-    {
-      id: 'orchestrator',
-      type: 'orchestrator',
-      title: 'Orchestrator',
-      description: '',
-      properties: {
-        mission: 'Automated code review pipeline',
-        goal: 'Improve code quality through systematic analysis, review, and test generation',
-      },
-      position: { x: 300, y: 0 },
-    },
     {
       id: 't2-ctx-code',
       type: 'context',
@@ -232,9 +213,6 @@ const codeReview: WorkflowTemplate = {
     },
   ],
   edges: [
-    { id: 'edge-orchestrator-t2-role-analyzer', source: 'orchestrator', target: 't2-role-analyzer', kind: 'ownership' },
-    { id: 'edge-orchestrator-t2-role-reviewer', source: 'orchestrator', target: 't2-role-reviewer', kind: 'ownership' },
-    { id: 'edge-orchestrator-t2-role-tester', source: 'orchestrator', target: 't2-role-tester', kind: 'ownership' },
     { id: 'edge-t2-ctx-t2-role-analyzer', source: 't2-ctx-code', target: 't2-role-analyzer', kind: 'execution' },
     { id: 'edge-t2-role-analyzer-t2-step-analyze', source: 't2-role-analyzer', target: 't2-step-analyze', kind: 'execution' },
     { id: 'edge-t2-step-analyze-t2-role-reviewer', source: 't2-step-analyze', target: 't2-role-reviewer', kind: 'execution' },
@@ -249,18 +227,9 @@ const debatePanel: WorkflowTemplate = {
   id: 'debate-panel',
   name: 'Debate Panel',
   description: '찬성/반대 에이전트가 병렬로 논거를 제시하고 판정자가 최종 결론을 내리는 토론 구조',
+  mission: 'Multi-perspective debate panel for balanced analysis',
+  goal: 'Explore a topic from opposing viewpoints and synthesize a balanced conclusion',
   nodes: [
-    {
-      id: 'orchestrator',
-      type: 'orchestrator',
-      title: 'Orchestrator',
-      description: '',
-      properties: {
-        mission: 'Multi-perspective debate panel for balanced analysis',
-        goal: 'Explore a topic from opposing viewpoints and synthesize a balanced conclusion',
-      },
-      position: { x: 300, y: 0 },
-    },
     {
       id: 't3-ctx-topic',
       type: 'context',
@@ -362,9 +331,6 @@ const debatePanel: WorkflowTemplate = {
     },
   ],
   edges: [
-    { id: 'edge-orchestrator-t3-role-proponent', source: 'orchestrator', target: 't3-role-proponent', kind: 'ownership' },
-    { id: 'edge-orchestrator-t3-role-opponent', source: 'orchestrator', target: 't3-role-opponent', kind: 'ownership' },
-    { id: 'edge-orchestrator-t3-role-judge', source: 'orchestrator', target: 't3-role-judge', kind: 'ownership' },
     { id: 'edge-t3-ctx-t3-role-proponent', source: 't3-ctx-topic', target: 't3-role-proponent', kind: 'execution' },
     { id: 'edge-t3-ctx-t3-role-opponent', source: 't3-ctx-topic', target: 't3-role-opponent', kind: 'execution' },
     { id: 'edge-t3-role-proponent-t3-step-pro', source: 't3-role-proponent', target: 't3-step-pro', kind: 'execution' },
@@ -381,18 +347,9 @@ const ragPipeline: WorkflowTemplate = {
   id: 'rag-pipeline',
   name: 'RAG Pipeline',
   description: '컨텍스트를 수집·분석하고 최종 응답을 생성하는 Retrieval-Augmented Generation 파이프라인',
+  mission: 'RAG (Retrieval-Augmented Generation) pipeline',
+  goal: 'Generate accurate, grounded answers by retrieving and synthesizing relevant context',
   nodes: [
-    {
-      id: 'orchestrator',
-      type: 'orchestrator',
-      title: 'Orchestrator',
-      description: '',
-      properties: {
-        mission: 'RAG (Retrieval-Augmented Generation) pipeline',
-        goal: 'Generate accurate, grounded answers by retrieving and synthesizing relevant context',
-      },
-      position: { x: 300, y: 0 },
-    },
     {
       id: 't4-ctx-query',
       type: 'context',
@@ -481,8 +438,6 @@ const ragPipeline: WorkflowTemplate = {
     },
   ],
   edges: [
-    { id: 'edge-orchestrator-t4-role-retriever', source: 'orchestrator', target: 't4-role-retriever', kind: 'ownership' },
-    { id: 'edge-orchestrator-t4-role-synthesizer', source: 'orchestrator', target: 't4-role-synthesizer', kind: 'ownership' },
     { id: 'edge-t4-ctx-query-t4-role-retriever', source: 't4-ctx-query', target: 't4-role-retriever', kind: 'execution' },
     { id: 'edge-t4-ctx-docs-t4-role-retriever', source: 't4-ctx-docs', target: 't4-role-retriever', kind: 'execution' },
     { id: 'edge-t4-role-retriever-t4-step-retrieve', source: 't4-role-retriever', target: 't4-step-retrieve', kind: 'execution' },
@@ -497,18 +452,9 @@ const planExecuteValidate: WorkflowTemplate = {
   id: 'plan-execute-validate',
   name: 'Plan → Execute → Validate',
   description: '플래너가 계획을 세우고, 실행자가 수행하고, 검증자가 결과를 확인하는 범용 실행 루프',
+  mission: 'Plan-Execute-Validate loop for reliable task completion',
+  goal: 'Complete tasks systematically with verification at each stage',
   nodes: [
-    {
-      id: 'orchestrator',
-      type: 'orchestrator',
-      title: 'Orchestrator',
-      description: '',
-      properties: {
-        mission: 'Plan-Execute-Validate loop for reliable task completion',
-        goal: 'Complete tasks systematically with verification at each stage',
-      },
-      position: { x: 300, y: 0 },
-    },
     {
       id: 't5-ctx-task',
       type: 'context',
@@ -609,9 +555,6 @@ const planExecuteValidate: WorkflowTemplate = {
     },
   ],
   edges: [
-    { id: 'edge-orchestrator-t5-role-planner', source: 'orchestrator', target: 't5-role-planner', kind: 'ownership' },
-    { id: 'edge-orchestrator-t5-role-executor', source: 'orchestrator', target: 't5-role-executor', kind: 'ownership' },
-    { id: 'edge-orchestrator-t5-role-validator', source: 'orchestrator', target: 't5-role-validator', kind: 'ownership' },
     { id: 'edge-t5-ctx-task-t5-role-planner', source: 't5-ctx-task', target: 't5-role-planner', kind: 'execution' },
     { id: 'edge-t5-role-planner-t5-step-plan', source: 't5-role-planner', target: 't5-step-plan', kind: 'execution' },
     { id: 'edge-t5-step-plan-t5-role-executor', source: 't5-step-plan', target: 't5-role-executor', kind: 'execution' },

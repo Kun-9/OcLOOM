@@ -26,6 +26,8 @@ function createWorkflowSnapshotData(
   edges: WorkflowSnapshotData['edges'],
   nodeCounter: number,
   executionMode: WorkflowSnapshotData['executionMode'],
+  mission: string,
+  goal: string,
 ): WorkflowSnapshotData {
   return {
     workflowName,
@@ -33,6 +35,8 @@ function createWorkflowSnapshotData(
     edges,
     nodeCounter,
     executionMode,
+    mission,
+    goal,
   }
 }
 
@@ -54,6 +58,8 @@ function Toolbar() {
     nodes,
     edges,
     workflowName,
+    mission,
+    goal,
     setWorkflowName,
     clearWorkflow,
     replaceWorkflow,
@@ -82,6 +88,8 @@ function Toolbar() {
           workflowName: template.name,
           nodeCounter: template.nodes.length + 5,
           executionMode,
+          mission: template.mission,
+          goal: template.goal,
         }, { markDirty: false })
         clearDraftSnapshot()
       },
@@ -94,6 +102,8 @@ function Toolbar() {
     edges,
     nodeCounter,
     executionMode,
+    mission,
+    goal,
   )
 
   const finalizeExplicitSave = (snapshot: WorkflowSnapshotData) => {
@@ -121,7 +131,7 @@ function Toolbar() {
   }
 
   const handleExportPrompts = () => {
-    const prompts = generatePrompts(nodes, edges)
+    const prompts = generatePrompts(nodes, edges, mission, goal)
     if (!prompts.length) return
     const slug = createWorkflowSlug(workflowName, 'prompts')
     const content = prompts.map((p) => `# ${p.label}\n\n${p.content}`).join('\n\n---\n\n')
@@ -254,7 +264,7 @@ function Toolbar() {
         />
       )}
       <button type="button" onClick={requestLayout} className="px-2.5 py-1 text-[10px] rounded-sm bg-[--color-surface-overlay] hover:bg-[--color-border] hover:text-[--color-text-primary] text-[--color-text-secondary] font-medium tracking-wide transition-colors">
-        {layoutMode === 'bfs' ? 'Align · BFS' : 'Align · 순서'}
+        {layoutMode === 'longest-path' ? 'Align · 순서' : 'Align · BFS'}
       </button>
       <div className="flex-1" />
       <button type="button" onClick={handleClear} className="px-2.5 py-1 text-[10px] rounded-sm bg-transparent hover:bg-[--color-node-orchestrator]/10 text-[--color-text-muted] hover:text-[--color-node-orchestrator] font-medium tracking-wide transition-colors">
@@ -271,8 +281,6 @@ function StatusBar() {
     canUndo,
     executionMode,
     setExecutionMode,
-    showOwnershipEdges,
-    setShowOwnershipEdges,
     showNodeDetails,
     setShowNodeDetails,
     edgeStyle,
@@ -318,20 +326,6 @@ function StatusBar() {
             )
           })}
         </div>
-
-        <span className="opacity-20">|</span>
-
-        {/* Ownership: 색상 점 + 텍스트 */}
-        <button
-          type="button"
-          onClick={() => setShowOwnershipEdges(!showOwnershipEdges)}
-          className="flex items-center gap-1 transition-colors"
-        >
-          <span className={`w-1.5 h-1.5 rounded-full transition-colors ${showOwnershipEdges ? 'bg-[--color-node-orchestrator]' : 'bg-[--color-border]'}`} />
-          <span className={`transition-colors ${showOwnershipEdges ? 'text-[--color-node-orchestrator]' : 'text-[--color-text-muted]'}`}>
-            ownership
-          </span>
-        </button>
 
         <span className="opacity-20">|</span>
 
@@ -403,6 +397,8 @@ export function CanvasPage() {
     workflowName,
     nodeCounter,
     executionMode,
+    mission,
+    goal,
     isDirty,
     replaceWorkflow,
   } = useWorkflowStore()
@@ -432,6 +428,8 @@ export function CanvasPage() {
       currentState.edges,
       currentState.nodeCounter,
       currentState.executionMode,
+      currentState.mission,
+      currentState.goal,
     )
 
     if (!isDefaultWorkflowSnapshot(snapshot)) return
@@ -445,6 +443,8 @@ export function CanvasPage() {
       edges,
       nodeCounter,
       executionMode,
+      mission,
+      goal,
     )
 
     if (isDefaultWorkflowSnapshot(snapshot)) return
@@ -454,7 +454,7 @@ export function CanvasPage() {
     }, 1000)
 
     return () => window.clearTimeout(timeoutId)
-  }, [edges, executionMode, nodeCounter, nodes, workflowName])
+  }, [edges, executionMode, nodeCounter, nodes, workflowName, mission, goal])
 
   useEffect(() => {
     if (!isDirty) return

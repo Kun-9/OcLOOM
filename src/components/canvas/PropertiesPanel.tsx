@@ -1,5 +1,5 @@
 import { useWorkflowStore } from '../../store/workflowStore'
-import type { OrchestratorProperties, RoleProperties, ContextProperties, StepProperties, DecisionProperties, OutputProperties, NoteProperties, NodeProperties } from '../../types'
+import type { RoleProperties, ContextProperties, StepProperties, DecisionProperties, OutputProperties, NoteProperties, NodeProperties } from '../../types'
 
 function FeedbackEdgePanel({ onClose }: { onClose?: () => void }) {
   const { edges, selectedEdgeId, updateEdgeProperties, removeEdge, selectEdge } = useWorkflowStore()
@@ -68,6 +68,25 @@ function PropertyField({ label, value, onChange }: { label: string; value: strin
   )
 }
 
+function WorkflowSettingsPanel({ onClose }: { onClose?: () => void }) {
+  const { mission, goal, setMission, setGoal } = useWorkflowStore()
+
+  return (
+    <div className="w-64 bg-[--color-surface-raised] border-l border-[--color-border-subtle] flex flex-col">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-[--color-border-subtle]">
+        <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[--color-text-muted]">Workflow</span>
+        {onClose && (
+          <button onClick={onClose} className="text-[--color-text-muted] hover:text-[--color-text-primary] transition-colors leading-none text-lg w-6 h-6 flex items-center justify-center rounded-sm hover:bg-[--color-surface-overlay]">×</button>
+        )}
+      </div>
+      <div className="p-3 flex flex-col gap-3">
+        <PropertyField label="Mission" value={mission} onChange={setMission} />
+        <PropertyField label="Goal" value={goal} onChange={setGoal} />
+      </div>
+    </div>
+  )
+}
+
 interface PropertiesPanelProps {
   onClose?: () => void
 }
@@ -81,20 +100,9 @@ export function PropertiesPanel({ onClose }: PropertiesPanelProps) {
     return <FeedbackEdgePanel onClose={onClose} />
   }
 
+  // 노드 미선택 상태: Workflow Settings (mission/goal) 표시
   if (!node) {
-    return (
-      <div className="w-64 bg-[--color-surface-raised] border-l border-[--color-border-subtle] flex flex-col">
-        <div className="flex items-center justify-between px-3 py-2 border-b border-[--color-border-subtle]">
-          <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[--color-text-muted]">Properties</span>
-          {onClose && (
-            <button onClick={onClose} className="text-[--color-text-muted] hover:text-[--color-text-primary] transition-colors leading-none text-lg w-6 h-6 flex items-center justify-center rounded-sm hover:bg-[--color-surface-overlay]">×</button>
-          )}
-        </div>
-        <div className="flex-1 flex items-center justify-center">
-          <p className="text-[--color-text-muted] text-xs">Select a node</p>
-        </div>
-      </div>
-    )
+    return <WorkflowSettingsPanel onClose={onClose} />
   }
 
   const updateProp = (key: string, value: string) => {
@@ -102,7 +110,6 @@ export function PropertiesPanel({ onClose }: PropertiesPanelProps) {
   }
 
   const typeConfig: Record<string, { color: string; label: string }> = {
-    orchestrator: { color: 'text-[--color-node-orchestrator]', label: 'ORCH' },
     role: { color: 'text-[--color-node-role]', label: 'ROLE' },
     context: { color: 'text-[--color-node-context]', label: 'CTX' },
     step: { color: 'text-[--color-node-step]', label: 'STEP' },
@@ -115,15 +122,6 @@ export function PropertiesPanel({ onClose }: PropertiesPanelProps) {
 
   const renderFields = () => {
     switch (node.type) {
-      case 'orchestrator': {
-        const p = node.properties as OrchestratorProperties
-        return (
-          <>
-            <PropertyField label="Mission" value={p.mission} onChange={(v) => updateProp('mission', v)} />
-            <PropertyField label="Goal" value={p.goal} onChange={(v) => updateProp('goal', v)} />
-          </>
-        )
-      }
       case 'role': {
         const p = node.properties as RoleProperties
         return (
@@ -187,9 +185,7 @@ export function PropertiesPanel({ onClose }: PropertiesPanelProps) {
       <div className="flex items-center justify-between px-3 py-2 border-b border-[--color-border-subtle]">
         <span className={`text-[10px] font-mono font-semibold uppercase tracking-wider ${cfg.color}`}>{cfg.label}</span>
         <div className="flex items-center gap-2">
-          {node.type !== 'orchestrator' && (
-            <button onClick={() => removeNode(node.id)} className="text-[--color-text-muted] hover:text-[--color-node-orchestrator] text-[10px] uppercase tracking-wider transition-colors">Del</button>
-          )}
+          <button onClick={() => removeNode(node.id)} className="text-[--color-text-muted] hover:text-[--color-node-orchestrator] text-[10px] uppercase tracking-wider transition-colors">Del</button>
           {onClose && (
             <button onClick={onClose} className="text-[--color-text-muted] hover:text-[--color-text-primary] transition-colors leading-none text-lg w-6 h-6 flex items-center justify-center rounded-sm hover:bg-[--color-surface-overlay]">×</button>
           )}

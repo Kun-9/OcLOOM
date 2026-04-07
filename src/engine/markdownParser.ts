@@ -1,7 +1,6 @@
 import type {
   WorkflowNode,
   WorkflowEdge,
-  OrchestratorProperties,
   RoleProperties,
   ContextProperties,
   StepProperties,
@@ -12,6 +11,8 @@ import type {
 interface ParseResult {
   nodes: WorkflowNode[]
   edges: WorkflowEdge[]
+  mission: string
+  goal: string
 }
 
 export function parseMarkdownToWorkflow(markdown: string): ParseResult {
@@ -27,7 +28,8 @@ export function parseMarkdownToWorkflow(markdown: string): ParseResult {
   let col = 0
   const colWidth = 300
   const rowHeight = 120
-  let orchestratorId: string | null = null
+  let parsedMission = ''
+  let parsedGoal = ''
 
   for (const section of sections) {
     const lines = section.split('\n')
@@ -37,25 +39,12 @@ export function parseMarkdownToWorkflow(markdown: string): ParseResult {
     const sectionTitle = titleMatch ? titleMatch[1].trim() : null
     const sectionBody = titleMatch ? lines.slice(1).join('\n').trim() : section
 
-    // Detect orchestrator (has ## Mission)
+    // Detect mission section (has ## Mission) → 전역 mission/goal으로 저장
     if (sectionBody.includes('## Mission')) {
-      const orchId = nextId()
-      orchestratorId = orchId
-      const mission = extractSection(sectionBody, 'Mission')
-      const goalMatch = mission.match(/\*\*Goal:\*\*\s*(.+)/)
-      const missionText = mission.replace(/\*\*Goal:\*\*\s*.+/, '').trim()
-
-      nodes.push({
-        id: orchId,
-        type: 'orchestrator',
-        title: sectionTitle || 'Orchestrator',
-        description: '',
-        properties: {
-          mission: missionText,
-          goal: goalMatch ? goalMatch[1].trim() : '',
-        } as OrchestratorProperties,
-        position: { x: 300, y: 30 },
-      })
+      const missionSection = extractSection(sectionBody, 'Mission')
+      const goalMatch = missionSection.match(/\*\*Goal:\*\*\s*(.+)/)
+      parsedMission = missionSection.replace(/\*\*Goal:\*\*\s*.+/, '').trim()
+      parsedGoal = goalMatch ? goalMatch[1].trim() : ''
       continue
     }
 
@@ -76,16 +65,6 @@ export function parseMarkdownToWorkflow(markdown: string): ParseResult {
         properties: { persona, expertise, constraints } as RoleProperties,
         position: { x: roleX, y: 180 },
       })
-
-      // Connect orchestrator to role
-        if (orchestratorId) {
-          edges.push({
-            id: `edge-${orchestratorId}-${roleId}`,
-            source: orchestratorId,
-            target: roleId,
-            kind: 'ownership',
-          })
-        }
 
       let lastNodeId = roleId
       let row = 1
@@ -137,7 +116,7 @@ export function parseMarkdownToWorkflow(markdown: string): ParseResult {
             type: 'step',
             title: stepTitle,
             description: '',
-            properties: { action, details, perspective } as StepProperties,
+            properties: { action, details, perspective, expectedOutput: '' } as StepProperties,
             position: { x: roleX, y: 180 + row * rowHeight },
           })
           edges.push({ id: `edge-${lastNodeId}-${stepId}`, source: lastNodeId, target: stepId, kind: 'execution' })
@@ -192,7 +171,7 @@ export function parseMarkdownToWorkflow(markdown: string): ParseResult {
             properties: { format, tone, length } as OutputProperties,
             position: { x: roleX, y: 180 + row * rowHeight },
           })
-           edges.push({ id: `edge-${lastNodeId}-${outId}`, source: lastNodeId, target: outId, kind: 'execution' })
+          edges.push({ id: `edge-${lastNodeId}-${outId}`, source: lastNodeId, target: outId, kind: 'execution' })
           row++
         }
       }
@@ -201,7 +180,7 @@ export function parseMarkdownToWorkflow(markdown: string): ParseResult {
     }
   }
 
-  return { nodes, edges }
+  return { nodes, edges, mission: parsedMission, goal: parsedGoal }
 }
 
 function extractSection(md: string, heading: string): string {

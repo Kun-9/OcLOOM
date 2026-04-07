@@ -18,7 +18,6 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useWorkflowStore } from '../../store/workflowStore'
-import { OrchestratorNode } from '../nodes/OrchestratorNode'
 import { RoleNode } from '../nodes/RoleNode'
 import { ContextNode } from '../nodes/ContextNode'
 import { StepNode } from '../nodes/StepNode'
@@ -30,7 +29,6 @@ import { topologicalSort } from '../../engine/topologicalSort'
 import type { WorkflowNode, WorkflowEdge, WorkflowEdgeKind, NodeType, EdgeStyle } from '../../types'
 
 const nodeTypes: NodeTypes = {
-  orchestrator: OrchestratorNode,
   role: RoleNode,
   context: ContextNode,
   step: StepNode,
@@ -62,7 +60,6 @@ function toFlowNodes(wfNodes: WorkflowNode[], showNodeDetails: boolean, isAltDow
 
 function getEdgeClassName(kind: WorkflowEdgeKind | undefined): string {
   if (kind === 'feedback') return 'workflow-edge workflow-edge--feedback'
-  if (kind === 'ownership') return 'workflow-edge workflow-edge--ownership'
   return 'workflow-edge workflow-edge--execution'
 }
 
@@ -96,7 +93,7 @@ function toFlowEdges(wfEdges: WorkflowEdge[], edgeStyle: EdgeStyle, selectedEdge
       selected,
       ...(pathOptions && { pathOptions }),
       label: e.label,
-      animated: e.kind !== 'ownership',
+      animated: true,
     }
   })
 }
@@ -116,7 +113,7 @@ function getClientPosition(event: MouseEvent | TouchEvent | React.MouseEvent | n
 function resolveEdgeKind(source: string, target: string): 'feedback' | undefined {
   const { nodes: storeNodes, edges: storeEdges } = useWorkflowStore.getState()
   const dagEdges = storeEdges
-    .filter((e) => e.kind !== 'feedback' && e.kind !== 'ownership')
+    .filter((e) => e.kind !== 'feedback')
     .map((e) => ({ source: e.source, target: e.target }))
   dagEdges.push({ source, target })
   const { hasCycle } = topologicalSort(storeNodes.map((n) => n.id), dagEdges)
@@ -126,7 +123,6 @@ function resolveEdgeKind(source: string, target: string): 'feedback' | undefined
 function CanvasInner() {
   const storeNodes = useWorkflowStore((s) => s.nodes)
   const storeEdges = useWorkflowStore((s) => s.edges)
-  const showOwnershipEdges = useWorkflowStore((s) => s.showOwnershipEdges)
   const showNodeDetails = useWorkflowStore((s) => s.showNodeDetails)
   const edgeStyle = useWorkflowStore((s) => s.edgeStyle)
   const selectedEdgeId = useWorkflowStore((s) => s.selectedEdgeId)
@@ -199,7 +195,7 @@ function CanvasInner() {
   }, [])
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(toFlowNodes(storeNodes, showNodeDetails, false, () => {}))
-  const [edges, setEdges, onEdgesChangeBase] = useEdgesState<Edge>(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership'), edgeStyle, selectedEdgeId))
+  const [edges, setEdges, onEdgesChangeBase] = useEdgesState<Edge>(toFlowEdges(storeEdges, edgeStyle, selectedEdgeId))
 
   const onEdgesChange = useCallback(
     (changes: Parameters<typeof onEdgesChangeBase>[0]) => {
@@ -233,8 +229,8 @@ function CanvasInner() {
   }, [storeNodes, showNodeDetails, isAltDown, handleAltDragStart, setNodes])
 
   useEffect(() => {
-    setEdges(toFlowEdges(storeEdges.filter((edge) => showOwnershipEdges || edge.kind !== 'ownership'), edgeStyle, selectedEdgeId))
-  }, [storeEdges, showOwnershipEdges, edgeStyle, selectedEdgeId, setEdges])
+    setEdges(toFlowEdges(storeEdges, edgeStyle, selectedEdgeId))
+  }, [storeEdges, edgeStyle, selectedEdgeId, setEdges])
 
   // 레이아웃 트리거: 실제 측정된 노드 크기를 가져와 layoutNodes 호출
   useEffect(() => {
@@ -286,8 +282,7 @@ function CanvasInner() {
     (event: React.MouseEvent, edge: Edge) => {
       event.preventDefault()
       const wfEdge = useWorkflowStore.getState().edges.find((e) => e.id === edge.id)
-      // ownership 엣지는 레이블 편집 불가
-      if (!wfEdge || wfEdge.kind === 'ownership') return
+      if (!wfEdge) return
       setEdgeEditState({
         edgeId: edge.id,
         x: event.clientX,
@@ -300,8 +295,6 @@ function CanvasInner() {
 
   const isValidConnection = useCallback((connection: Connection | Edge) => {
     if (connection.source === connection.target) return false
-    const targetNode = useWorkflowStore.getState().nodes.find((n) => n.id === connection.target)
-    if (targetNode?.type === 'orchestrator') return false
     return true
   }, [])
 
@@ -577,7 +570,7 @@ function CanvasInner() {
           bgColor="#0c0c0e"
           nodeColor={(n) => {
             const colors: Record<string, string> = {
-              orchestrator: '#e8364e', role: '#d4912a', context: '#2a9dba', step: '#3aa656', decision: '#c4a520', output: '#8a5ec4', note: '#555558',
+              role: '#d4912a', context: '#2a9dba', step: '#3aa656', decision: '#c4a520', output: '#8a5ec4', note: '#555558',
             }
             return colors[n.type ?? ''] ?? '#555558'
           }}

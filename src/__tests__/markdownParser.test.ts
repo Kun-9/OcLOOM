@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { parseMarkdownToWorkflow } from '../engine/markdownParser'
 
 describe('parseMarkdownToWorkflow', () => {
-  it('parses orchestrator section', () => {
+  it('parses mission section into mission/goal fields (no orchestrator node)', () => {
     const md = `# PM
 
 ## Mission
@@ -10,11 +10,11 @@ Coordinate the team review
 
 **Goal:** Find all issues`
 
-    const { nodes } = parseMarkdownToWorkflow(md)
-    const orch = nodes.find((n) => n.type === 'orchestrator')
-    expect(orch).toBeTruthy()
-    expect((orch!.properties as { mission: string; goal: string }).mission).toContain('Coordinate the team review')
-    expect((orch!.properties as { mission: string; goal: string }).goal).toBe('Find all issues')
+    const { nodes, mission, goal } = parseMarkdownToWorkflow(md)
+    // orchestrator 노드 생성 안 함
+    expect(nodes.find((n) => (n.type as string) === 'orchestrator')).toBeUndefined()
+    expect(mission).toContain('Coordinate the team review')
+    expect(goal).toBe('Find all issues')
   })
 
   it('parses role with steps', () => {
@@ -38,7 +38,10 @@ Review
 2. **Check XSS**
    Review template outputs`
 
-    const { nodes, edges } = parseMarkdownToWorkflow(md)
+    const { nodes, edges, mission } = parseMarkdownToWorkflow(md)
+
+    // mission은 전역 필드로
+    expect(mission).toBe('Review')
 
     const role = nodes.find((n) => n.type === 'role')
     expect(role).toBeTruthy()
@@ -50,9 +53,9 @@ Review
     expect(steps[0].title).toBe('Check SQL Injection')
     expect((steps[0].properties as { action: string }).action).toContain('Scan all query parameters')
 
-    // Edges should connect: orch -> role -> step1 -> step2
-    expect(edges.length).toBeGreaterThanOrEqual(3)
-    expect(edges.find((edge) => edge.source.includes('imported') && edge.target === role!.id)?.kind).toBe('ownership')
+    // Edges should connect: role -> step1 -> step2 (ownership 엣지 없음)
+    expect(edges.length).toBeGreaterThanOrEqual(2)
+    expect(edges.find((edge) => edge.kind === ('ownership' as never))).toBeUndefined()
     expect(edges.find((edge) => edge.target === steps[0].id)?.kind).toBe('execution')
   })
 
@@ -142,10 +145,26 @@ Multi-review
 1. **Check perf**
    Find bottlenecks`
 
-    const { nodes } = parseMarkdownToWorkflow(md)
+    const { nodes, mission } = parseMarkdownToWorkflow(md)
     const roles = nodes.filter((n) => n.type === 'role')
     expect(roles).toHaveLength(2)
     expect(roles[0].title).toBe('Security')
     expect(roles[1].title).toBe('Performance')
+    expect(mission).toBe('Multi-review')
+  })
+
+  it('returns empty mission/goal when no mission section present', () => {
+    const md = `# Security
+
+## Role
+**Persona:** Security analyst
+
+## Instructions
+1. **Check vulns**
+   Find vulnerabilities`
+
+    const { mission, goal } = parseMarkdownToWorkflow(md)
+    expect(mission).toBe('')
+    expect(goal).toBe('')
   })
 })

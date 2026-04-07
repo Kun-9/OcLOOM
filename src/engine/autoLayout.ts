@@ -30,18 +30,11 @@ function layersByBfs(nodes: WorkflowNode[], edges: WorkflowEdge[]): Map<string, 
 
   const layers = new Map<string, number>()
   const queue: { id: string; layer: number }[] = []
-  const orchestratorId = nodes.find((n) => n.type === 'orchestrator')?.id
-
-  if (orchestratorId) {
-    queue.push({ id: orchestratorId, layer: 0 })
-    layers.set(orchestratorId, 0)
-  }
 
   for (const node of nodes) {
-    if (node.id === orchestratorId) continue
     if ((indegree.get(node.id) ?? 0) === 0) {
-      queue.push({ id: node.id, layer: 1 })
-      layers.set(node.id, 1)
+      queue.push({ id: node.id, layer: 0 })
+      layers.set(node.id, 0)
     }
   }
 
@@ -79,14 +72,13 @@ function layersByLongestPath(nodes: WorkflowNode[], edges: WorkflowEdge[]): Map<
 
   // Kahn's algorithm for topological sort
   const queue: string[] = []
-  const orchestratorId = nodes.find((node) => node.type === 'orchestrator')?.id
   for (const [id, deg] of indegree) {
     if (deg === 0) queue.push(id)
   }
 
   const layers = new Map<string, number>()
   for (const id of queue) {
-    layers.set(id, id === orchestratorId ? 0 : 1)
+    layers.set(id, 0)
   }
 
   while (queue.length > 0) {
